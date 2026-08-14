@@ -1,0 +1,234 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Role {
+  FARMER
+  ADMIN
+}
+
+enum Species {
+  COW
+  BUFFALO
+}
+
+enum Gender {
+  MALE
+  FEMALE
+}
+
+enum AnimalStatus {
+  ACTIVE
+  SOLD
+  DECEASED
+  TRANSFERRED
+}
+
+enum FeedType {
+  GREEN_FODDER
+  DRY_FODDER
+  CONCENTRATE
+  MINERAL_MIX
+  SILAGE
+  OTHER
+}
+
+enum BreedingMethod {
+  NATURAL
+  ARTIFICIAL_INSEMINATION
+}
+
+enum PregnancyStatus {
+  NOT_PREGNANT
+  PENDING
+  CONFIRMED
+  DELIVERED
+}
+
+enum ExpenseCategory {
+  FEED
+  MEDICINE
+  VACCINATION
+  LABOUR
+  ELECTRICITY
+  WATER
+  EQUIPMENT
+  VETERINARY
+  TRANSPORT
+  OTHER
+}
+
+model User {
+  id           Int      @id @default(autoincrement())
+  name         String
+  email        String   @unique
+  passwordHash String
+  phone        String?
+  role         Role     @default(FARMER)
+  farms        Farm[]
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Farm {
+  id        Int       @id @default(autoincrement())
+  userId    Int
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  location  String
+  district  String
+  state     String
+  pincode   String
+  totalArea Float
+  animals   Animal[]
+  expenses  Expense[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@index([userId])
+}
+
+model Animal {
+  id            Int              @id @default(autoincrement())
+  farmId        Int
+  farm          Farm             @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  tagNumber     String
+  name          String
+  species       Species
+  breed         String
+  gender        Gender
+  dateOfBirth   DateTime
+  weight        Float
+  color         String
+  purchaseDate  DateTime
+  purchasePrice Float
+  status        AnimalStatus     @default(ACTIVE)
+  healthRecords HealthRecord[]
+  vaccinations  Vaccination[]
+  feedRecords   FeedRecord[]
+  milkRecords   MilkProduction[]
+  breeding      BreedingRecord[]
+  sales         AnimalSale[]
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  @@unique([farmId, tagNumber])
+  @@index([farmId])
+  @@index([tagNumber])
+  @@index([species])
+  @@index([status])
+}
+
+model HealthRecord {
+  id           Int      @id @default(autoincrement())
+  animalId     Int
+  animal       Animal   @relation(fields: [animalId], references: [id], onDelete: Cascade)
+  recordDate   DateTime
+  condition    String
+  symptoms     String
+  diagnosis    String
+  treatment    String
+  medicine     String
+  veterinarian String
+  notes        String?
+  createdAt    DateTime @default(now())
+
+  @@index([animalId])
+}
+
+model Vaccination {
+  id              Int      @id @default(autoincrement())
+  animalId        Int
+  animal          Animal   @relation(fields: [animalId], references: [id], onDelete: Cascade)
+  vaccineName     String
+  vaccinationDate DateTime
+  nextDueDate     DateTime
+  veterinarian    String
+  notes           String?
+  createdAt       DateTime @default(now())
+
+  @@index([animalId])
+  @@index([nextDueDate])
+}
+
+model FeedRecord {
+  id         Int      @id @default(autoincrement())
+  animalId   Int
+  animal     Animal   @relation(fields: [animalId], references: [id], onDelete: Cascade)
+  feedDate   DateTime
+  feedType   FeedType
+  quantityKg Float
+  cost       Float
+  notes      String?
+  createdAt  DateTime @default(now())
+
+  @@index([animalId])
+  @@index([feedDate])
+}
+
+model MilkProduction {
+  id             Int      @id @default(autoincrement())
+  animalId       Int
+  animal         Animal   @relation(fields: [animalId], references: [id], onDelete: Cascade)
+  productionDate DateTime
+  morningLiters  Float
+  eveningLiters  Float
+  totalLiters    Float
+  quality        String   @default("GOOD")
+  notes          String?
+  createdAt      DateTime @default(now())
+
+  @@index([animalId])
+  @@index([productionDate])
+}
+
+model BreedingRecord {
+  id                   Int             @id @default(autoincrement())
+  animalId             Int
+  animal               Animal          @relation(fields: [animalId], references: [id], onDelete: Cascade)
+  breedingDate         DateTime
+  method               BreedingMethod
+  bullBreed            String
+  pregnancyStatus      PregnancyStatus @default(PENDING)
+  expectedDeliveryDate DateTime?
+  actualDeliveryDate   DateTime?
+  offspringCount       Int             @default(0)
+  notes                String?
+  createdAt            DateTime        @default(now())
+
+  @@index([animalId])
+  @@index([pregnancyStatus])
+}
+
+model Expense {
+  id          Int             @id @default(autoincrement())
+  farmId      Int
+  farm        Farm            @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  expenseDate DateTime
+  category    ExpenseCategory
+  description String
+  amount      Float
+  createdAt   DateTime        @default(now())
+
+  @@index([farmId])
+  @@index([expenseDate])
+}
+
+model AnimalSale {
+  id        Int      @id @default(autoincrement())
+  animalId  Int
+  animal    Animal   @relation(fields: [animalId], references: [id], onDelete: Cascade)
+  saleDate  DateTime
+  buyerName String
+  salePrice Float
+  reason    String?
+  notes     String?
+  createdAt DateTime @default(now())
+
+  @@index([animalId])
+}
