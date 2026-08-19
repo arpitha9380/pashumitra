@@ -1,14 +1,20 @@
 import { Request, Response, NextFunction } from 'express';
 
 export const errorHandler = (err: any, req: Request, res: Response, next: NextFunction) => {
-  console.error('Error Stack:', err);
+  console.error('API Error:', err);
 
-  const statusCode = err.statusCode || 500;
-  const message = err.message || 'Internal Server Error';
+  const isDev = process.env.NODE_ENV === 'development';
+  const statusCode = err.statusCode || err.status || 500;
+  
+  // Prevent sensitive database or internal stack leakage in production
+  let message = err.message || 'Internal Server Error';
+  if (!isDev && statusCode === 500) {
+    message = 'An unexpected server error occurred. Please try again later.';
+  }
 
   res.status(statusCode).json({
     success: false,
     message,
-    ...(process.env.NODE_ENV === 'development' && { stack: err.stack }),
+    ...(isDev && { stack: err.stack }),
   });
 };

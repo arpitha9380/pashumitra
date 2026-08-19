@@ -2,7 +2,7 @@ import { Response, NextFunction } from 'express';
 import { prisma } from '../utils/prisma.js';
 import { animalSchema } from '../validators/index.js';
 import { AuthRequest } from '../middleware/authMiddleware.js';
-import { Species, Gender, AnimalStatus } from '@prisma/client';
+import { Species, Gender, AnimalStatus } from '../utils/enums.js';
 
 export const getAnimals = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {

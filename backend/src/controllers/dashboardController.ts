@@ -14,6 +14,7 @@ export const getDashboardSummary = async (req: AuthRequest, res: Response, next:
     const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const firstDayOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
     const thirtyDaysAhead = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
+    const fourteenDaysAgo = new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000);
 
     const [
       totalFarms,
@@ -26,8 +27,10 @@ export const getDashboardSummary = async (req: AuthRequest, res: Response, next:
       milkThisMonth,
       monthlyFeedCost,
       monthlyExpenses,
+      monthlySales,
       vaccinationsDueSoon,
       vaccinationsOverdue,
+      healthRiskCount,
       recentHealthIssues,
     ] = await Promise.all([
       prisma.farm.count({ where: farmFilter }),
@@ -52,11 +55,18 @@ export const getDashboardSummary = async (req: AuthRequest, res: Response, next:
         where: { farm: farmFilter, expenseDate: { gte: firstDayOfMonth } },
         _sum: { amount: true },
       }),
+      prisma.animalSale.aggregate({
+        where: { animal: animalFilter, saleDate: { gte: firstDayOfMonth } },
+        _sum: { salePrice: true },
+      }),
       prisma.vaccination.count({
         where: { animal: animalFilter, nextDueDate: { gte: now, lte: thirtyDaysAhead } },
       }),
       prisma.vaccination.count({
         where: { animal: animalFilter, nextDueDate: { lt: now } },
+      }),
+      prisma.healthRecord.count({
+        where: { animal: animalFilter, recordDate: { gte: fourteenDaysAgo } },
       }),
       prisma.healthRecord.findMany({
         where: { animal: animalFilter },
@@ -65,6 +75,15 @@ export const getDashboardSummary = async (req: AuthRequest, res: Response, next:
         take: 5,
       }),
     ]);
+
+    const milkTodayLiters = milkToday._sum.totalLiters || 0;
+    const milkThisMonthLiters = milkThisMonth._sum.totalLiters || 0;
+    const totalExpensesMonth = (monthlyExpenses._sum.amount || 0) + (monthlyFeedCost._sum.cost || 0);
+    const estimatedMilkRevenue = milkThisMonthLiters * 55; // ₹55 / Liter average price
+    const salesRevenueMonth = monthlySales._sum.salePrice || 0;
+    const totalRevenueMonth = estimatedMilkRevenue + salesRevenueMonth;
+    const estimatedProfitMonth = totalRevenueMonth - totalExpensesMonth;
+    const averageMilkPerAnimal = activeAnimals > 0 ? parseFloat((milkTodayLiters / activeAnimals).toFixed(2)) : 0;
 
     return res.json({
       success: true,
@@ -75,12 +94,16 @@ export const getDashboardSummary = async (req: AuthRequest, res: Response, next:
         cowsCount,
         buffaloesCount,
         pregnantAnimals,
-        milkTodayLiters: milkToday._sum.totalLiters || 0,
-        milkThisMonthLiters: milkThisMonth._sum.totalLiters || 0,
-        monthlyFeedCost: monthlyFeedCost._sum.cost || 0,
-        monthlyExpenses: monthlyExpenses._sum.amount || 0,
+        milkTodayLiters: parseFloat(milkTodayLiters.toFixed(2)),
+        milkThisMonthLiters: parseFloat(milkThisMonthLiters.toFixed(2)),
+        averageMilkPerAnimal,
+        monthlyFeedCost: parseFloat((monthlyFeedCost._sum.cost || 0).toFixed(2)),
+        monthlyExpenses: parseFloat(totalExpensesMonth.toFixed(2)),
+        monthlyRevenue: parseFloat(totalRevenueMonth.toFixed(2)),
+        estimatedProfitMonth: parseFloat(estimatedProfitMonth.toFixed(2)),
         vaccinationsDueSoon,
         vaccinationsOverdue,
+        healthRiskCount,
         recentHealthIssues,
       },
     });
@@ -94,7 +117,6 @@ export const getMilkProductionChart = async (req: AuthRequest, res: Response, ne
     const userId = req.user?.id;
     const isFarmer = req.user?.role !== 'ADMIN';
 
-    // Daily milk output for last 30 days
     const milkRecords = await prisma.milkProduction.findMany({
       where: isFarmer ? { animal: { farm: { userId } } } : {},
       orderBy: { productionDate: 'asc' },

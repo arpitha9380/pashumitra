@@ -16,24 +16,50 @@ import {
   Settings,
   LogOut,
   MilkIcon,
+  X,
+  Sparkles,
 } from 'lucide-react';
 
-const navigation = [
-  { name: 'Dashboard', href: '/', icon: LayoutDashboard },
-  { name: 'Farms', href: '/farms', icon: Building2 },
-  { name: 'Animals', href: '/animals', icon: Beef },
-  { name: 'Health', href: '/health', icon: HeartPulse },
-  { name: 'Vaccinations', href: '/vaccinations', icon: Syringe },
-  { name: 'Feed', href: '/feed', icon: Wheat },
-  { name: 'Milk Production', href: '/milk', icon: Milk },
-  { name: 'Breeding', href: '/breeding', icon: GitMerge },
-  { name: 'Expenses', href: '/expenses', icon: Receipt },
-  { name: 'Sales', href: '/sales', icon: ShoppingCart },
-  { name: 'Reports', href: '/reports', icon: FileBarChart },
-  { name: 'Settings', href: '/settings', icon: Settings },
+interface SidebarProps {
+  isMobileOpen?: boolean;
+  onCloseMobile?: () => void;
+}
+
+const menuSections = [
+  {
+    title: 'MAIN',
+    items: [
+      { name: 'Dashboard', href: '/', icon: LayoutDashboard },
+      { name: 'Farms', href: '/farms', icon: Building2 },
+      { name: 'Animals', href: '/animals', icon: Beef },
+    ],
+  },
+  {
+    title: 'OPERATIONS',
+    items: [
+      { name: 'Health', href: '/health', icon: HeartPulse },
+      { name: 'Vaccinations', href: '/vaccinations', icon: Syringe },
+      { name: 'Feed Logs', href: '/feed', icon: Wheat },
+      { name: 'Milk Production', href: '/milk', icon: Milk },
+      { name: 'Breeding', href: '/breeding', icon: GitMerge },
+      { name: 'Expenses', href: '/expenses', icon: Receipt },
+      { name: 'Sales', href: '/sales', icon: ShoppingCart },
+    ],
+  },
+  {
+    title: 'INSIGHTS',
+    items: [
+      { name: 'AI Insights', href: '/reports?tab=ai', icon: Sparkles },
+      { name: 'Reports', href: '/reports', icon: FileBarChart },
+    ],
+  },
+  {
+    title: 'SYSTEM',
+    items: [{ name: 'Settings', href: '/settings', icon: Settings }],
+  },
 ];
 
-export const Sidebar: React.FC = () => {
+export const Sidebar: React.FC<SidebarProps> = ({ isMobileOpen = false, onCloseMobile }) => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
 
@@ -42,63 +68,90 @@ export const Sidebar: React.FC = () => {
     navigate('/login');
   };
 
-  return (
-    <aside className="w-64 bg-slate-900 text-slate-300 flex flex-col h-screen sticky top-0 border-r border-slate-800 shadow-xl z-20">
+  const sidebarContent = (
+    <aside className="w-64 bg-white border-r border-[#DDE5DE] text-[#17201A] flex flex-col h-full sticky top-0 shadow-sm z-20">
       {/* Brand Header */}
-      <div className="p-5 border-b border-slate-800 flex items-center gap-3">
-        <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-emerald-600 to-green-400 flex items-center justify-center text-white shadow-lg shadow-emerald-900/40">
-          <MilkIcon className="w-6 h-6" />
+      <div className="p-5 border-b border-[#DDE5DE] flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-[#15803D] flex items-center justify-center text-white shadow-md">
+            <MilkIcon className="w-6 h-6" />
+          </div>
+          <div>
+            <h1 className="font-bold text-[#17201A] text-base tracking-tight">DairyFarm Pro</h1>
+            <p className="text-[11px] text-[#15803D] font-semibold">Agricultural Management</p>
+          </div>
         </div>
-        <div>
-          <h1 className="font-bold text-white text-base tracking-wide">DairyFarm Pro</h1>
-          <p className="text-xs text-emerald-400 font-medium">Management Platform</p>
-        </div>
+        {onCloseMobile && (
+          <button onClick={onCloseMobile} className="md:hidden p-1.5 rounded-lg text-slate-400 hover:text-slate-700">
+            <X className="w-5 h-5" />
+          </button>
+        )}
       </div>
 
-      {/* User Profile Badge */}
-      <div className="mx-3 my-3 p-3 rounded-xl bg-slate-800/80 border border-slate-700/60 flex items-center justify-between">
-        <div className="overflow-hidden">
-          <p className="text-sm font-semibold text-white truncate">{user?.name || 'Farmer User'}</p>
-          <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-            {user?.role || 'FARMER'}
-          </span>
-        </div>
-      </div>
-
-      {/* Navigation Links */}
-      <nav className="flex-1 overflow-y-auto px-3 py-2 space-y-1 custom-scrollbar">
-        {navigation.map((item) => {
-          const Icon = item.icon;
-          return (
-            <NavLink
-              key={item.name}
-              to={item.href}
-              end={item.href === '/'}
-              className={({ isActive }) =>
-                `flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-150 ${
-                  isActive
-                    ? 'bg-emerald-600 text-white shadow-md shadow-emerald-900/50 font-semibold'
-                    : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/60'
-                }`
-              }
-            >
-              <Icon className="w-5 h-5 flex-shrink-0" />
-              <span>{item.name}</span>
-            </NavLink>
-          );
-        })}
+      {/* Grouped Navigation Links */}
+      <nav className="flex-1 overflow-y-auto px-4 py-4 space-y-5 custom-scrollbar">
+        {menuSections.map((section) => (
+          <div key={section.title} className="space-y-1.5">
+            <p className="px-3 text-[10px] font-bold uppercase tracking-wider text-[#647067]">
+              {section.title}
+            </p>
+            {section.items.map((item) => {
+              const Icon = item.icon;
+              return (
+                <NavLink
+                  key={item.name}
+                  to={item.href}
+                  end={item.href === '/'}
+                  onClick={onCloseMobile}
+                  className={({ isActive }) =>
+                    `flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-semibold transition-all duration-150 ${
+                      isActive
+                        ? 'bg-[#F0FDF4] text-[#15803D] font-bold border border-[#DCFCE7] shadow-xs'
+                        : 'text-[#647067] hover:text-[#17201A] hover:bg-[#F6F8F5]'
+                    }`
+                  }
+                >
+                  <Icon className="w-4 h-4 flex-shrink-0" />
+                  <span>{item.name}</span>
+                </NavLink>
+              );
+            })}
+          </div>
+        ))}
       </nav>
 
-      {/* Logout Footer */}
-      <div className="p-3 border-t border-slate-800">
+      {/* User Footer & Logout */}
+      <div className="p-4 border-t border-[#DDE5DE] space-y-3 bg-[#F9FBF8]">
+        <div className="flex items-center justify-between">
+          <div className="overflow-hidden">
+            <p className="text-xs font-bold text-[#17201A] truncate">{user?.name || 'Farmer User'}</p>
+            <p className="text-[10px] text-[#15803D] font-semibold uppercase">{user?.role || 'FARMER'}</p>
+          </div>
+        </div>
+
         <button
           onClick={handleLogout}
-          className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-rose-400 hover:bg-rose-950/40 hover:text-rose-300 transition-colors"
+          className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-rose-600 hover:bg-rose-50 transition-colors"
         >
-          <LogOut className="w-5 h-5" />
+          <LogOut className="w-4 h-4" />
           <span>Sign Out</span>
         </button>
       </div>
     </aside>
+  );
+
+  return (
+    <>
+      {/* Desktop Sidebar */}
+      <div className="hidden md:block h-screen">{sidebarContent}</div>
+
+      {/* Mobile Drawer Overlay */}
+      {isMobileOpen && (
+        <div className="fixed inset-0 z-50 flex md:hidden">
+          <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs" onClick={onCloseMobile} />
+          <div className="relative flex-1 max-w-xs w-full">{sidebarContent}</div>
+        </div>
+      )}
+    </>
   );
 };

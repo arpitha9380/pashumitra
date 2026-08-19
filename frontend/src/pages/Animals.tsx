@@ -4,18 +4,17 @@ import { animalService } from '../services/animalService';
 import { farmService } from '../services/farmService';
 import { Animal, Farm, Species, Gender, AnimalStatus } from '../types';
 import { Modal } from '../components/Modal';
-import { formatDate, formatCurrency } from '../utils/formatters';
+import { SkeletonTable } from '../components/Skeletons';
+import { EmptyState } from '../components/EmptyState';
+import { formatDate } from '../utils/formatters';
 import {
   Beef,
   Search,
   Plus,
-  Filter,
   Eye,
   Edit3,
   Trash2,
-  Calendar,
   ArrowUpDown,
-  Tag,
 } from 'lucide-react';
 
 export const Animals: React.FC = () => {
@@ -163,12 +162,12 @@ export const Animals: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-bold text-slate-800">Livestock Inventory</h2>
-          <p className="text-xs text-slate-500">Manage cows, buffaloes, breeds, health status & profiles</p>
+          <h2 className="text-xl font-bold text-[#17201A]">Livestock Inventory</h2>
+          <p className="text-xs text-[#647067]">Manage cows, buffaloes, breeds, health status & 360° profiles</p>
         </div>
         <button
           onClick={handleOpenAdd}
-          className="flex items-center justify-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs shadow-lg shadow-emerald-900/30 transition-all"
+          className="flex items-center justify-center gap-2 px-4 py-2.5 bg-[#15803D] hover:bg-[#166534] text-white font-bold rounded-xl text-xs shadow-xs transition-all"
         >
           <Plus className="w-4 h-4" />
           <span>Register New Animal</span>
@@ -176,7 +175,7 @@ export const Animals: React.FC = () => {
       </div>
 
       {/* Filter & Search Bar */}
-      <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
+      <div className="bg-white rounded-2xl p-4 border border-[#DDE5DE] shadow-xs space-y-3">
         <div className="flex flex-col md:flex-row items-center gap-3">
           <div className="relative flex-1 w-full">
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
@@ -185,7 +184,7 @@ export const Animals: React.FC = () => {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search by tag number or animal name..."
-              className="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              className="w-full pl-10 pr-4 py-2 bg-[#F6F8F5] border border-[#DDE5DE] rounded-xl text-xs text-[#17201A] placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D]"
             />
           </div>
 
@@ -195,7 +194,7 @@ export const Animals: React.FC = () => {
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as any)}
-              className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700"
+              className="px-3 py-2 bg-[#F6F8F5] border border-[#DDE5DE] rounded-xl text-xs font-semibold text-[#17201A]"
             >
               <option value="tagNumber">Sort by Tag Number</option>
               <option value="age">Sort by Age</option>
@@ -204,7 +203,7 @@ export const Animals: React.FC = () => {
 
             <button
               onClick={() => setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc')}
-              className="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl"
+              className="px-3 py-2 bg-[#F6F8F5] border border-[#DDE5DE] hover:bg-slate-100 text-[#17201A] font-bold text-xs rounded-xl"
             >
               {sortOrder.toUpperCase()}
             </button>
@@ -212,11 +211,11 @@ export const Animals: React.FC = () => {
         </div>
 
         {/* Filters Grid */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 pt-2 border-t border-slate-100">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 pt-2 border-t border-[#DDE5DE]">
           <select
             value={selectedSpecies}
             onChange={(e) => setSelectedSpecies(e.target.value)}
-            className="px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-medium text-slate-600"
+            className="px-2.5 py-1.5 bg-[#F6F8F5] border border-[#DDE5DE] rounded-lg text-xs font-medium text-[#17201A]"
           >
             <option value="">All Species</option>
             <option value="COW">Cows</option>
@@ -226,7 +225,7 @@ export const Animals: React.FC = () => {
           <select
             value={selectedGender}
             onChange={(e) => setSelectedGender(e.target.value)}
-            className="px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-medium text-slate-600"
+            className="px-2.5 py-1.5 bg-[#F6F8F5] border border-[#DDE5DE] rounded-lg text-xs font-medium text-[#17201A]"
           >
             <option value="">All Genders</option>
             <option value="FEMALE">Female</option>
@@ -236,7 +235,7 @@ export const Animals: React.FC = () => {
           <select
             value={selectedStatus}
             onChange={(e) => setSelectedStatus(e.target.value)}
-            className="px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-medium text-slate-600"
+            className="px-2.5 py-1.5 bg-[#F6F8F5] border border-[#DDE5DE] rounded-lg text-xs font-medium text-[#17201A]"
           >
             <option value="">All Statuses</option>
             <option value="ACTIVE">ACTIVE</option>
@@ -248,7 +247,7 @@ export const Animals: React.FC = () => {
           <select
             value={selectedFarm}
             onChange={(e) => setSelectedFarm(e.target.value)}
-            className="px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-medium text-slate-600"
+            className="px-2.5 py-1.5 bg-[#F6F8F5] border border-[#DDE5DE] rounded-lg text-xs font-medium text-[#17201A]"
           >
             <option value="">All Farms</option>
             {farms.map((f) => (
@@ -263,26 +262,28 @@ export const Animals: React.FC = () => {
             value={selectedBreed}
             onChange={(e) => setSelectedBreed(e.target.value)}
             placeholder="Filter by breed..."
-            className="px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-medium text-slate-600"
+            className="px-2.5 py-1.5 bg-[#F6F8F5] border border-[#DDE5DE] rounded-lg text-xs font-medium text-[#17201A] placeholder-slate-400"
           />
         </div>
       </div>
 
       {/* Animals Table */}
       {loading ? (
-        <div className="py-20 text-center text-slate-400">Loading animals...</div>
+        <SkeletonTable />
       ) : animals.length === 0 ? (
-        <div className="bg-white rounded-2xl p-12 text-center border border-slate-200">
-          <Beef className="w-12 h-12 text-slate-300 mx-auto mb-3" />
-          <h3 className="text-base font-bold text-slate-700">No Animals Found</h3>
-          <p className="text-xs text-slate-400 mt-1">Try adjusting search parameters or add a new animal</p>
-        </div>
+        <EmptyState
+          title="No Animals Found"
+          description="No livestock matches your search criteria. Add your first animal to start tracking."
+          actionLabel="Register New Animal"
+          onAction={handleOpenAdd}
+          icon={<Beef className="w-8 h-8" />}
+        />
       ) : (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div className="bg-white rounded-2xl border border-[#DDE5DE] shadow-xs overflow-hidden">
           <div className="overflow-x-auto custom-scrollbar">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                <tr className="bg-[#F6F8F5] border-b border-[#DDE5DE] text-[11px] font-bold uppercase tracking-wider text-[#647067]">
                   <th className="py-3 px-4">Tag Number</th>
                   <th className="py-3 px-4">Name / Breed</th>
                   <th className="py-3 px-4">Species & Gender</th>
@@ -292,40 +293,40 @@ export const Animals: React.FC = () => {
                   <th className="py-3 px-4 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 text-xs">
+              <tbody className="divide-y divide-[#DDE5DE] text-xs">
                 {animals.map((a) => (
-                  <tr key={a.id} className="hover:bg-slate-50/80 transition-colors">
-                    <td className="py-3 px-4 font-bold text-slate-800">
+                  <tr key={a.id} className="hover:bg-[#F6F8F5]/80 transition-colors">
+                    <td className="py-3 px-4 font-bold text-[#17201A]">
                       <div className="flex items-center gap-2">
-                        <span className="w-7 h-7 rounded-lg bg-emerald-100 text-emerald-800 font-extrabold flex items-center justify-center text-[10px]">
+                        <span className="w-7 h-7 rounded-lg bg-[#F0FDF4] text-[#15803D] border border-[#DCFCE7] font-extrabold flex items-center justify-center text-[10px]">
                           {a.species === 'COW' ? 'C' : 'B'}
                         </span>
                         <div>
                           <span>{a.tagNumber}</span>
-                          <p className="text-[10px] text-slate-400 font-normal">{a.color}</p>
+                          <p className="text-[10px] text-[#647067] font-normal">{a.color}</p>
                         </div>
                       </div>
                     </td>
                     <td className="py-3 px-4">
-                      <p className="font-bold text-slate-700">{a.name}</p>
-                      <p className="text-[11px] text-slate-500">{a.breed}</p>
+                      <p className="font-bold text-[#17201A]">{a.name}</p>
+                      <p className="text-[11px] text-[#647067]">{a.breed}</p>
                     </td>
-                    <td className="py-3 px-4 font-medium text-slate-600">
+                    <td className="py-3 px-4 font-medium text-[#17201A]">
                       <span>{a.species} ({a.gender})</span>
                     </td>
-                    <td className="py-3 px-4 text-slate-600 font-medium">{a.farm?.name || 'N/A'}</td>
-                    <td className="py-3 px-4 text-slate-600">
+                    <td className="py-3 px-4 text-[#17201A] font-medium">{a.farm?.name || 'N/A'}</td>
+                    <td className="py-3 px-4 text-[#17201A]">
                       <p className="font-semibold">{a.weight} Kg</p>
-                      <p className="text-[10px] text-slate-400">{formatDate(a.dateOfBirth)}</p>
+                      <p className="text-[10px] text-[#647067]">{formatDate(a.dateOfBirth)}</p>
                     </td>
                     <td className="py-3 px-4">
                       <span
-                        className={`px-2 py-1 rounded-md text-[10px] font-extrabold ${
+                        className={`px-2.5 py-1 rounded-full text-[10px] font-extrabold ${
                           a.status === 'ACTIVE'
-                            ? 'bg-emerald-100 text-emerald-800'
+                            ? 'bg-[#F0FDF4] text-[#15803D] border border-[#DCFCE7]'
                             : a.status === 'SOLD'
-                            ? 'bg-amber-100 text-amber-800'
-                            : 'bg-rose-100 text-rose-800'
+                            ? 'bg-slate-100 text-slate-700 border border-slate-200'
+                            : 'bg-rose-50 text-rose-700 border border-rose-200'
                         }`}
                       >
                         {a.status}
@@ -334,14 +335,14 @@ export const Animals: React.FC = () => {
                     <td className="py-3 px-4 text-right space-x-1">
                       <button
                         onClick={() => navigate(`/animals/${a.id}`)}
-                        className="p-1.5 rounded-lg text-emerald-600 hover:bg-emerald-50"
+                        className="p-1.5 rounded-lg text-[#15803D] hover:bg-[#F0FDF4]"
                         title="View Profile"
                       >
                         <Eye className="w-4 h-4" />
                       </button>
                       <button
                         onClick={() => handleOpenEdit(a)}
-                        className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100"
+                        className="p-1.5 rounded-lg text-[#647067] hover:bg-slate-100"
                         title="Edit Animal"
                       >
                         <Edit3 className="w-4 h-4" />
@@ -367,16 +368,17 @@ export const Animals: React.FC = () => {
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         title={editingAnimal ? 'Edit Animal Details' : 'Register New Animal'}
+        subtitle="Update livestock record parameters."
         maxWidth="xl"
       >
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Farm</label>
+              <label className="block text-xs font-semibold text-[#17201A] mb-1">Farm *</label>
               <select
                 value={formData.farmId}
                 onChange={(e) => setFormData({ ...formData, farmId: parseInt(e.target.value, 10) })}
-                className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                className="w-full px-3.5 py-2.5 border border-[#DDE5DE] bg-white text-[#17201A] rounded-xl text-sm focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] focus:outline-none"
               >
                 {farms.map((f) => (
                   <option key={f.id} value={f.id}>
@@ -386,72 +388,72 @@ export const Animals: React.FC = () => {
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Tag Number</label>
+              <label className="block text-xs font-semibold text-[#17201A] mb-1">Tag Number *</label>
               <input
                 type="text"
                 required
                 value={formData.tagNumber}
                 onChange={(e) => setFormData({ ...formData, tagNumber: e.target.value })}
                 placeholder="TAG-1001"
-                className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                className="w-full px-3.5 py-2.5 border border-[#DDE5DE] bg-white text-[#17201A] rounded-xl text-sm focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] focus:outline-none"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Animal Name</label>
+              <label className="block text-xs font-semibold text-[#17201A] mb-1">Animal Name *</label>
               <input
                 type="text"
                 required
                 value={formData.name}
                 onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                 placeholder="Ganga"
-                className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                className="w-full px-3.5 py-2.5 border border-[#DDE5DE] bg-white text-[#17201A] rounded-xl text-sm focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] focus:outline-none"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Breed</label>
+              <label className="block text-xs font-semibold text-[#17201A] mb-1">Breed *</label>
               <input
                 type="text"
                 required
                 value={formData.breed}
                 onChange={(e) => setFormData({ ...formData, breed: e.target.value })}
                 placeholder="Holstein Friesian"
-                className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                className="w-full px-3.5 py-2.5 border border-[#DDE5DE] bg-white text-[#17201A] rounded-xl text-sm focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] focus:outline-none"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-3 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Species</label>
+              <label className="block text-xs font-semibold text-[#17201A] mb-1">Species</label>
               <select
                 value={formData.species}
                 onChange={(e) => setFormData({ ...formData, species: e.target.value as Species })}
-                className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                className="w-full px-3.5 py-2.5 border border-[#DDE5DE] bg-white text-[#17201A] rounded-xl text-sm focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] focus:outline-none"
               >
                 <option value="COW">COW</option>
                 <option value="BUFFALO">BUFFALO</option>
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Gender</label>
+              <label className="block text-xs font-semibold text-[#17201A] mb-1">Gender</label>
               <select
                 value={formData.gender}
                 onChange={(e) => setFormData({ ...formData, gender: e.target.value as Gender })}
-                className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                className="w-full px-3.5 py-2.5 border border-[#DDE5DE] bg-white text-[#17201A] rounded-xl text-sm focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] focus:outline-none"
               >
                 <option value="FEMALE">FEMALE</option>
                 <option value="MALE">MALE</option>
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Status</label>
+              <label className="block text-xs font-semibold text-[#17201A] mb-1">Status</label>
               <select
                 value={formData.status}
                 onChange={(e) => setFormData({ ...formData, status: e.target.value as AnimalStatus })}
-                className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                className="w-full px-3.5 py-2.5 border border-[#DDE5DE] bg-white text-[#17201A] rounded-xl text-sm focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] focus:outline-none"
               >
                 <option value="ACTIVE">ACTIVE</option>
                 <option value="SOLD">SOLD</option>
@@ -463,72 +465,72 @@ export const Animals: React.FC = () => {
 
           <div className="grid grid-cols-3 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Date of Birth</label>
+              <label className="block text-xs font-semibold text-[#17201A] mb-1">Date of Birth</label>
               <input
                 type="date"
                 required
                 value={formData.dateOfBirth}
                 onChange={(e) => setFormData({ ...formData, dateOfBirth: e.target.value })}
-                className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                className="w-full px-3.5 py-2.5 border border-[#DDE5DE] bg-white text-[#17201A] rounded-xl text-sm focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] focus:outline-none"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Weight (Kg)</label>
+              <label className="block text-xs font-semibold text-[#17201A] mb-1">Weight (Kg)</label>
               <input
                 type="number"
                 required
                 value={formData.weight}
                 onChange={(e) => setFormData({ ...formData, weight: parseFloat(e.target.value) || 0 })}
-                className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                className="w-full px-3.5 py-2.5 border border-[#DDE5DE] bg-white text-[#17201A] rounded-xl text-sm focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] focus:outline-none"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Color</label>
+              <label className="block text-xs font-semibold text-[#17201A] mb-1">Color</label>
               <input
                 type="text"
                 required
                 value={formData.color}
                 onChange={(e) => setFormData({ ...formData, color: e.target.value })}
                 placeholder="Black and White"
-                className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                className="w-full px-3.5 py-2.5 border border-[#DDE5DE] bg-white text-[#17201A] rounded-xl text-sm focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] focus:outline-none"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Purchase Date</label>
+              <label className="block text-xs font-semibold text-[#17201A] mb-1">Purchase Date</label>
               <input
                 type="date"
                 required
                 value={formData.purchaseDate}
                 onChange={(e) => setFormData({ ...formData, purchaseDate: e.target.value })}
-                className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                className="w-full px-3.5 py-2.5 border border-[#DDE5DE] bg-white text-[#17201A] rounded-xl text-sm focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] focus:outline-none"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Purchase Price (₹)</label>
+              <label className="block text-xs font-semibold text-[#17201A] mb-1">Purchase Price (₹)</label>
               <input
                 type="number"
                 required
                 value={formData.purchasePrice}
                 onChange={(e) => setFormData({ ...formData, purchasePrice: parseFloat(e.target.value) || 0 })}
-                className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                className="w-full px-3.5 py-2.5 border border-[#DDE5DE] bg-white text-[#17201A] rounded-xl text-sm focus:ring-2 focus:ring-[#15803D]/20 focus:border-[#15803D] focus:outline-none"
               />
             </div>
           </div>
 
-          <div className="pt-4 flex justify-end gap-3 border-t border-slate-100">
+          <div className="pt-4 flex justify-end gap-3 border-t border-[#DDE5DE]">
             <button
               type="button"
               onClick={() => setIsModalOpen(false)}
-              className="px-4 py-2 rounded-xl text-slate-600 hover:bg-slate-100 text-xs font-semibold"
+              className="px-4 py-2.5 rounded-xl border border-[#DDE5DE] text-[#647067] hover:bg-[#F6F8F5] text-xs font-semibold"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs shadow-md shadow-emerald-900/30"
+              className="px-4 py-2.5 bg-[#15803D] hover:bg-[#166534] text-white font-bold rounded-xl text-xs shadow-xs"
             >
               {editingAnimal ? 'Save Changes' : 'Create Animal'}
             </button>

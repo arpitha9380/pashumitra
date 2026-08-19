@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
+import { useAuth } from '../context/AuthContext';
 import { dashboardService } from '../services/dashboardService';
 import { DashboardSummary } from '../types';
 import { StatCard } from '../components/StatCard';
+import { SkeletonCard, SkeletonChart } from '../components/Skeletons';
 import { formatCurrency, formatDate } from '../utils/formatters';
 import {
   Building2,
@@ -9,11 +11,10 @@ import {
   Milk,
   Receipt,
   Syringe,
-  HeartPulse,
-  Baby,
   TrendingUp,
   AlertTriangle,
   Wheat,
+  Coins,
 } from 'lucide-react';
 import {
   LineChart,
@@ -31,27 +32,26 @@ import {
   Legend,
 } from 'recharts';
 
-const PIE_COLORS = ['#10b981', '#3b82f6', '#f59e0b', '#ec4899', '#8b5cf6'];
+const PIE_COLORS = ['#15803D', '#2563EB', '#D97706', '#EC4899', '#8B5CF6'];
 
 export const Dashboard: React.FC = () => {
+  const { user } = useAuth();
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [milkChartData, setMilkChartData] = useState<any[]>([]);
   const [expenseChartData, setExpenseChartData] = useState<any[]>([]);
   const [feedChartData, setFeedChartData] = useState<any[]>([]);
   const [topAnimalsData, setTopAnimalsData] = useState<any[]>([]);
-  const [breedsData, setBreedsData] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const fetchDashboardData = async () => {
       try {
-        const [sumRes, milkRes, expRes, feedRes, topRes, breedsRes] = await Promise.all([
+        const [sumRes, milkRes, expRes, feedRes, topRes] = await Promise.all([
           dashboardService.getSummary(),
           dashboardService.getMilkChart(),
           dashboardService.getExpensesChart(),
           dashboardService.getFeedChart(),
           dashboardService.getTopAnimalsChart(),
-          dashboardService.getBreedsChart(),
         ]);
 
         if (sumRes.success) setSummary(sumRes.data);
@@ -59,7 +59,6 @@ export const Dashboard: React.FC = () => {
         if (expRes.success) setExpenseChartData(expRes.data);
         if (feedRes.success) setFeedChartData(feedRes.data);
         if (topRes.success) setTopAnimalsData(topRes.data);
-        if (breedsRes.success) setBreedsData(breedsRes.data);
       } catch (err) {
         console.error('Error loading dashboard data:', err);
       } finally {
@@ -72,10 +71,18 @@ export const Dashboard: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-96">
-        <div className="flex flex-col items-center gap-3">
-          <div className="w-10 h-10 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin"></div>
-          <p className="text-sm font-medium text-slate-500">Fetching live farm metrics...</p>
+      <div className="space-y-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+          <SkeletonCard />
+          <SkeletonCard />
+          <SkeletonCard />
+          <SkeletonCard />
+        </div>
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="lg:col-span-2">
+            <SkeletonChart />
+          </div>
+          <SkeletonChart />
         </div>
       </div>
     );
@@ -87,38 +94,32 @@ export const Dashboard: React.FC = () => {
   ];
 
   return (
-    <div className="space-y-8 animate-fade-in pb-12">
-      {/* Welcome Banner */}
-      <div className="bg-gradient-to-r from-emerald-800 via-green-700 to-teal-800 rounded-3xl p-6 md:p-8 text-white shadow-xl flex flex-col md:flex-row items-start md:items-center justify-between gap-6 relative overflow-hidden">
-        <div className="z-10">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/30 text-emerald-200 border border-emerald-400/30 text-xs font-semibold mb-3">
-            <TrendingUp className="w-3.5 h-3.5" />
-            <span>Farm Analytics Dashboard</span>
-          </div>
-          <h2 className="text-2xl md:text-3xl font-extrabold tracking-tight">Dairy Production & Cattle Operations</h2>
-          <p className="text-xs md:text-sm text-emerald-100/90 mt-1 max-w-xl">
-            Monitor milk output, livestock health, feed utilization, expenses, and breeding schedules in real-time.
-          </p>
+    <div className="space-y-6 pb-12">
+      {/* Compact Welcome Section */}
+      <div className="bg-white rounded-2xl p-6 border border-[#DDE5DE] shadow-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+        <div>
+          <h2 className="text-xl font-bold text-[#17201A]">Good morning, {user?.name || 'Farmer'} 👋</h2>
+          <p className="text-xs text-[#647067] mt-0.5">Here's an overview of your farm operations today.</p>
         </div>
 
-        <div className="flex gap-3 z-10">
-          <div className="bg-white/10 backdrop-blur-md px-4 py-3 rounded-2xl border border-white/20 text-center">
-            <p className="text-xs text-emerald-200 uppercase font-bold tracking-wider">Milk Today</p>
-            <p className="text-2xl font-black">{summary?.milkTodayLiters.toFixed(1)} L</p>
+        <div className="flex items-center gap-3">
+          <div className="bg-[#F0FDF4] px-4 py-2 rounded-xl border border-[#DCFCE7] text-center">
+            <p className="text-[10px] text-[#15803D] uppercase font-bold tracking-wider">Active Animals</p>
+            <p className="text-lg font-black text-[#15803D]">{summary?.activeAnimals || 0}</p>
           </div>
-          <div className="bg-white/10 backdrop-blur-md px-4 py-3 rounded-2xl border border-white/20 text-center">
-            <p className="text-xs text-emerald-200 uppercase font-bold tracking-wider">Active Animals</p>
-            <p className="text-2xl font-black">{summary?.activeAnimals}</p>
+          <div className="bg-white px-4 py-2 rounded-xl border border-[#DDE5DE] text-center">
+            <p className="text-[10px] text-[#647067] uppercase font-bold tracking-wider">Milk Today</p>
+            <p className="text-lg font-black text-[#17201A]">{summary?.milkTodayLiters?.toFixed(1) || 0} L</p>
           </div>
         </div>
       </div>
 
-      {/* Primary KPI Cards Grid */}
+      {/* Primary KPI Cards Grid (4 per row on desktop) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
         <StatCard
           title="Total Farms"
           value={summary?.totalFarms || 0}
-          subtitle="Managed operations"
+          subtitle="Registered locations"
           icon={Building2}
           color="emerald"
         />
@@ -138,9 +139,9 @@ export const Dashboard: React.FC = () => {
           badge="Live"
         />
         <StatCard
-          title="Milk This Month"
-          value={`${(summary?.milkThisMonthLiters || 0).toLocaleString()} L`}
-          subtitle="Cumulative output"
+          title="Milk Average / Animal"
+          value={`${(summary?.avgMilkPerAnimal || 0).toFixed(1)} L/day`}
+          subtitle="Average yield per active cow"
           icon={TrendingUp}
           color="purple"
         />
@@ -159,45 +160,44 @@ export const Dashboard: React.FC = () => {
           color="rose"
         />
         <StatCard
+          title="Estimated Net Profit"
+          value={formatCurrency(summary?.estimatedProfit || 0)}
+          subtitle="Revenue - Expenses"
+          icon={Coins}
+          color="emerald"
+        />
+        <StatCard
           title="Vaccinations Due"
           value={summary?.vaccinationsDueSoon || 0}
           subtitle={`${summary?.vaccinationsOverdue || 0} overdue`}
           icon={Syringe}
           color={summary?.vaccinationsOverdue ? 'rose' : 'amber'}
-          badge={summary?.vaccinationsOverdue ? 'Overdue Warning' : 'Upcoming'}
-        />
-        <StatCard
-          title="Pregnant Animals"
-          value={summary?.pregnantAnimals || 0}
-          subtitle="Confirmed Gestation"
-          icon={Baby}
-          color="purple"
+          badge={summary?.vaccinationsOverdue ? 'Overdue' : 'Upcoming'}
         />
       </div>
 
-      {/* Health Warning Banner if recent health issues */}
+      {/* Health Warning Card Section */}
       {summary?.recentHealthIssues && summary.recentHealthIssues.length > 0 && (
-        <div className="bg-amber-50 border border-amber-200 rounded-2xl p-5 shadow-sm">
-          <div className="flex items-center gap-3 mb-3">
-            <div className="p-2 rounded-xl bg-amber-500 text-white">
-              <AlertTriangle className="w-5 h-5" />
+        <div className="bg-white rounded-2xl p-5 border border-[#DDE5DE] shadow-xs space-y-3">
+          <div className="flex items-center justify-between border-b border-[#DDE5DE] pb-3">
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="w-5 h-5 text-amber-600" />
+              <h3 className="text-sm font-bold text-[#17201A]">Livestock Health Alerts</h3>
             </div>
-            <div>
-              <h3 className="text-base font-bold text-amber-900">Recent Livestock Health Alerts</h3>
-              <p className="text-xs text-amber-700">Immediate veterinarian attention or treatment recommended</p>
-            </div>
+            <span className="text-xs font-semibold text-rose-600 bg-rose-50 px-2.5 py-0.5 rounded-full border border-rose-200">
+              {summary.recentHealthIssues.length} requiring attention
+            </span>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 mt-3">
+
+          <div className="divide-y divide-[#DDE5DE]">
             {summary.recentHealthIssues.slice(0, 3).map((issue) => (
-              <div key={issue.id} className="p-3 bg-white rounded-xl border border-amber-200/80 shadow-xs">
-                <div className="flex justify-between items-start">
-                  <span className="font-bold text-xs text-slate-800">{issue.animal?.tagNumber} ({issue.animal?.name})</span>
-                  <span className="text-[10px] bg-amber-100 text-amber-800 font-semibold px-2 py-0.5 rounded">
-                    {formatDate(issue.recordDate)}
-                  </span>
+              <div key={issue.id} className="py-2.5 flex items-center justify-between text-xs">
+                <div>
+                  <span className="font-bold text-[#17201A]">{issue.animal?.tagNumber}</span>
+                  <span className="text-[#647067] ml-2">({issue.animal?.name})</span>
                 </div>
-                <p className="text-xs font-semibold text-rose-600 mt-1">{issue.condition}</p>
-                <p className="text-[11px] text-slate-500 truncate mt-0.5">Vet: {issue.veterinarian}</p>
+                <span className="font-semibold text-rose-600">{issue.condition}</span>
+                <span className="text-[#647067]">{formatDate(issue.recordDate)}</span>
               </div>
             ))}
           </div>
@@ -207,113 +207,115 @@ export const Dashboard: React.FC = () => {
       {/* Visualizations Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* 1. Daily Milk Production Line Chart */}
-        <div className="lg:col-span-2 bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
+        <div className="lg:col-span-2 bg-white rounded-2xl p-6 border border-[#DDE5DE] shadow-xs">
           <div className="flex justify-between items-center mb-6">
             <div>
-              <h3 className="text-base font-bold text-slate-800">Daily Milk Production Trend</h3>
-              <p className="text-xs text-slate-500">Output in liters over the last 30 days</p>
+              <h3 className="text-sm font-bold text-[#17201A]">Milk Production</h3>
+              <p className="text-xs text-[#647067]">Daily milk output in liters</p>
             </div>
-            <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">Liters Output</span>
+            <span className="px-3 py-1 rounded-full text-xs font-bold bg-[#F0FDF4] text-[#15803D] border border-[#DCFCE7]">
+              Liters
+            </span>
           </div>
-          <div className="h-72 w-full">
+          <div className="h-64 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={milkChartData}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
-                <XAxis dataKey="date" tick={{ fontSize: 11, fill: '#64748b' }} tickFormatter={(val) => val.substring(5)} />
-                <YAxis tick={{ fontSize: 11, fill: '#64748b' }} />
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E5E7EB" />
+                <XAxis dataKey="date" tick={{ fontSize: 11, fill: '#647067' }} tickFormatter={(val) => val.substring(5)} />
+                <YAxis tick={{ fontSize: 11, fill: '#647067' }} />
                 <Tooltip
-                  formatter={(val: number) => [`${val} Liters`, 'Milk Output']}
-                  contentStyle={{ backgroundColor: '#0f172a', borderRadius: '12px', color: '#fff', fontSize: '12px' }}
+                  formatter={(val: number) => [`${val} Liters`, 'Output']}
+                  contentStyle={{ backgroundColor: '#FFFFFF', border: '1px solid #DDE5DE', borderRadius: '12px', color: '#17201A', fontSize: '12px' }}
                 />
-                <Line type="monotone" dataKey="totalLiters" stroke="#10b981" strokeWidth={3} dot={{ r: 3, fill: '#10b981' }} activeDot={{ r: 6 }} />
+                <Line type="monotone" dataKey="totalLiters" stroke="#15803D" strokeWidth={2.5} dot={{ r: 3, fill: '#15803D' }} />
               </LineChart>
             </ResponsiveContainer>
           </div>
         </div>
 
         {/* 2. Cattle Species Distribution Donut Chart */}
-        <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm flex flex-col justify-between">
+        <div className="bg-white rounded-2xl p-6 border border-[#DDE5DE] shadow-xs flex flex-col justify-between">
           <div>
-            <h3 className="text-base font-bold text-slate-800">Livestock Distribution</h3>
-            <p className="text-xs text-slate-500">Cows vs Buffaloes breakdown</p>
+            <h3 className="text-sm font-bold text-[#17201A]">Livestock Distribution</h3>
+            <p className="text-xs text-[#647067]">Cows vs Buffaloes breakdown</p>
           </div>
-          <div className="h-56 w-full my-4">
+          <div className="h-48 w-full my-2">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
-                <Pie data={speciesPieData} cx="50%" cy="50%" innerRadius={55} outerRadius={80} paddingAngle={5} dataKey="value">
+                <Pie data={speciesPieData} cx="50%" cy="50%" innerRadius={45} outerRadius={70} paddingAngle={4} dataKey="value">
                   {speciesPieData.map((entry, index) => (
                     <Cell key={`cell-${index}`} fill={PIE_COLORS[index % PIE_COLORS.length]} />
                   ))}
                 </Pie>
-                <Tooltip contentStyle={{ backgroundColor: '#0f172a', borderRadius: '12px', color: '#fff', fontSize: '12px' }} />
+                <Tooltip contentStyle={{ backgroundColor: '#FFFFFF', border: '1px solid #DDE5DE', borderRadius: '12px', color: '#17201A', fontSize: '12px' }} />
                 <Legend />
               </PieChart>
             </ResponsiveContainer>
           </div>
-          <div className="flex justify-around pt-3 border-t border-slate-100 text-center text-xs">
+          <div className="flex justify-around pt-3 border-t border-[#DDE5DE] text-center text-xs">
             <div>
-              <p className="text-slate-500">Cows</p>
-              <p className="font-bold text-slate-800 text-base">{summary?.cowsCount}</p>
+              <p className="text-[#647067]">Cows</p>
+              <p className="font-bold text-[#17201A] text-sm">{summary?.cowsCount || 0}</p>
             </div>
             <div>
-              <p className="text-slate-500">Buffaloes</p>
-              <p className="font-bold text-slate-800 text-base">{summary?.buffaloesCount}</p>
+              <p className="text-[#647067]">Buffaloes</p>
+              <p className="font-bold text-[#17201A] text-sm">{summary?.buffaloesCount || 0}</p>
             </div>
           </div>
         </div>
 
         {/* 3. Monthly Expenses Breakdown Bar Chart */}
-        <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
+        <div className="bg-white rounded-2xl p-6 border border-[#DDE5DE] shadow-xs">
           <div className="mb-4">
-            <h3 className="text-base font-bold text-slate-800">Expenses by Category</h3>
-            <p className="text-xs text-slate-500">Farm expenditure breakdown (₹)</p>
+            <h3 className="text-sm font-bold text-[#17201A]">Expenses by Category</h3>
+            <p className="text-xs text-[#647067]">Expenditure breakdown (₹)</p>
           </div>
-          <div className="h-64 w-full">
+          <div className="h-56 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={expenseChartData} layout="vertical">
-                <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#e2e8f0" />
-                <XAxis type="number" tick={{ fontSize: 10, fill: '#64748b' }} />
-                <YAxis dataKey="category" type="category" tick={{ fontSize: 10, fill: '#64748b' }} width={85} />
-                <Tooltip formatter={(val: number) => [`₹${val.toLocaleString()}`, 'Amount']} contentStyle={{ backgroundColor: '#0f172a', borderRadius: '12px', color: '#fff', fontSize: '12px' }} />
-                <Bar dataKey="amount" fill="#ef4444" radius={[0, 6, 6, 0]} />
+                <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#E5E7EB" />
+                <XAxis type="number" tick={{ fontSize: 10, fill: '#647067' }} />
+                <YAxis dataKey="category" type="category" tick={{ fontSize: 10, fill: '#647067' }} width={80} />
+                <Tooltip formatter={(val: number) => [`₹${val.toLocaleString()}`, 'Amount']} contentStyle={{ backgroundColor: '#FFFFFF', border: '1px solid #DDE5DE', borderRadius: '12px', color: '#17201A', fontSize: '12px' }} />
+                <Bar dataKey="amount" fill="#DC2626" radius={[0, 4, 4, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
         </div>
 
         {/* 4. Feed Consumption by Type Bar Chart */}
-        <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
+        <div className="bg-white rounded-2xl p-6 border border-[#DDE5DE] shadow-xs">
           <div className="mb-4">
-            <h3 className="text-base font-bold text-slate-800">Feed Ration Utilization</h3>
-            <p className="text-xs text-slate-500">Total Kilograms consumed by feed type</p>
+            <h3 className="text-sm font-bold text-[#17201A]">Feed Ration Utilization</h3>
+            <p className="text-xs text-[#647067]">Total Kilograms consumed</p>
           </div>
-          <div className="h-64 w-full">
+          <div className="h-56 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={feedChartData}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
-                <XAxis dataKey="feedType" tick={{ fontSize: 9, fill: '#64748b' }} />
-                <YAxis tick={{ fontSize: 10, fill: '#64748b' }} />
-                <Tooltip formatter={(val: number) => [`${val} Kg`, 'Quantity']} contentStyle={{ backgroundColor: '#0f172a', borderRadius: '12px', color: '#fff', fontSize: '12px' }} />
-                <Bar dataKey="quantityKg" fill="#f59e0b" radius={[6, 6, 0, 0]} />
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E5E7EB" />
+                <XAxis dataKey="feedType" tick={{ fontSize: 9, fill: '#647067' }} />
+                <YAxis tick={{ fontSize: 10, fill: '#647067' }} />
+                <Tooltip formatter={(val: number) => [`${val} Kg`, 'Quantity']} contentStyle={{ backgroundColor: '#FFFFFF', border: '1px solid #DDE5DE', borderRadius: '12px', color: '#17201A', fontSize: '12px' }} />
+                <Bar dataKey="quantityKg" fill="#D97706" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
         </div>
 
         {/* 5. Top Milk Producing Animals Bar Chart */}
-        <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm">
+        <div className="bg-white rounded-2xl p-6 border border-[#DDE5DE] shadow-xs">
           <div className="mb-4">
-            <h3 className="text-base font-bold text-slate-800">Top Producing Cattle</h3>
-            <p className="text-xs text-slate-500">Highest milk yield animals (Total Liters)</p>
+            <h3 className="text-sm font-bold text-[#17201A]">Top Producing Cattle</h3>
+            <p className="text-xs text-[#647067]">Highest milk yield animals (Liters)</p>
           </div>
-          <div className="h-64 w-full">
+          <div className="h-56 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={topAnimalsData}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
-                <XAxis dataKey="tagNumber" tick={{ fontSize: 10, fill: '#64748b' }} />
-                <YAxis tick={{ fontSize: 10, fill: '#64748b' }} />
-                <Tooltip formatter={(val: number) => [`${val} Liters`, 'Total Output']} contentStyle={{ backgroundColor: '#0f172a', borderRadius: '12px', color: '#fff', fontSize: '12px' }} />
-                <Bar dataKey="totalLiters" fill="#3b82f6" radius={[6, 6, 0, 0]} />
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E5E7EB" />
+                <XAxis dataKey="tagNumber" tick={{ fontSize: 10, fill: '#647067' }} />
+                <YAxis tick={{ fontSize: 10, fill: '#647067' }} />
+                <Tooltip formatter={(val: number) => [`${val} Liters`, 'Total Output']} contentStyle={{ backgroundColor: '#FFFFFF', border: '1px solid #DDE5DE', borderRadius: '12px', color: '#17201A', fontSize: '12px' }} />
+                <Bar dataKey="totalLiters" fill="#2563EB" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>

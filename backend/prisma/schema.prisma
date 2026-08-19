@@ -1,5 +1,5 @@
 datasource db {
-  provider = "postgresql"
+  provider = "sqlite"
   url      = env("DATABASE_URL")
 }
 
@@ -7,88 +7,34 @@ generator client {
   provider = "prisma-client-js"
 }
 
-enum Role {
-  FARMER
-  ADMIN
-}
-
-enum Species {
-  COW
-  BUFFALO
-}
-
-enum Gender {
-  MALE
-  FEMALE
-}
-
-enum AnimalStatus {
-  ACTIVE
-  SOLD
-  DECEASED
-  TRANSFERRED
-}
-
-enum FeedType {
-  GREEN_FODDER
-  DRY_FODDER
-  CONCENTRATE
-  MINERAL_MIX
-  SILAGE
-  OTHER
-}
-
-enum BreedingMethod {
-  NATURAL
-  ARTIFICIAL_INSEMINATION
-}
-
-enum PregnancyStatus {
-  NOT_PREGNANT
-  PENDING
-  CONFIRMED
-  DELIVERED
-}
-
-enum ExpenseCategory {
-  FEED
-  MEDICINE
-  VACCINATION
-  LABOUR
-  ELECTRICITY
-  WATER
-  EQUIPMENT
-  VETERINARY
-  TRANSPORT
-  OTHER
-}
-
 model User {
-  id           Int      @id @default(autoincrement())
-  name         String
-  email        String   @unique
-  passwordHash String
-  phone        String?
-  role         Role     @default(FARMER)
-  farms        Farm[]
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  id            Int            @id @default(autoincrement())
+  name          String
+  email         String         @unique
+  passwordHash  String
+  phone         String?
+  role          String         @default("FARMER")
+  farms         Farm[]
+  notifications Notification[]
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
 }
 
 model Farm {
-  id        Int       @id @default(autoincrement())
-  userId    Int
-  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  name      String
-  location  String
-  district  String
-  state     String
-  pincode   String
-  totalArea Float
-  animals   Animal[]
-  expenses  Expense[]
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
+  id            Int            @id @default(autoincrement())
+  userId        Int
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name          String
+  location      String
+  district      String
+  state         String
+  pincode       String
+  totalArea     Float
+  animals       Animal[]
+  expenses      Expense[]
+  notifications Notification[]
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
 
   @@index([userId])
 }
@@ -99,15 +45,15 @@ model Animal {
   farm          Farm             @relation(fields: [farmId], references: [id], onDelete: Cascade)
   tagNumber     String
   name          String
-  species       Species
+  species       String
   breed         String
-  gender        Gender
+  gender        String
   dateOfBirth   DateTime
   weight        Float
   color         String
   purchaseDate  DateTime
   purchasePrice Float
-  status        AnimalStatus     @default(ACTIVE)
+  status        String           @default("ACTIVE")
   healthRecords HealthRecord[]
   vaccinations  Vaccination[]
   feedRecords   FeedRecord[]
@@ -122,6 +68,7 @@ model Animal {
   @@index([tagNumber])
   @@index([species])
   @@index([status])
+  @@index([farmId, status])
 }
 
 model HealthRecord {
@@ -139,6 +86,7 @@ model HealthRecord {
   createdAt    DateTime @default(now())
 
   @@index([animalId])
+  @@index([animalId, recordDate])
 }
 
 model Vaccination {
@@ -154,6 +102,7 @@ model Vaccination {
 
   @@index([animalId])
   @@index([nextDueDate])
+  @@index([animalId, nextDueDate])
 }
 
 model FeedRecord {
@@ -161,7 +110,7 @@ model FeedRecord {
   animalId   Int
   animal     Animal   @relation(fields: [animalId], references: [id], onDelete: Cascade)
   feedDate   DateTime
-  feedType   FeedType
+  feedType   String
   quantityKg Float
   cost       Float
   notes      String?
@@ -169,6 +118,7 @@ model FeedRecord {
 
   @@index([animalId])
   @@index([feedDate])
+  @@index([animalId, feedDate])
 }
 
 model MilkProduction {
@@ -185,38 +135,40 @@ model MilkProduction {
 
   @@index([animalId])
   @@index([productionDate])
+  @@index([animalId, productionDate])
 }
 
 model BreedingRecord {
-  id                   Int             @id @default(autoincrement())
+  id                   Int       @id @default(autoincrement())
   animalId             Int
-  animal               Animal          @relation(fields: [animalId], references: [id], onDelete: Cascade)
+  animal               Animal    @relation(fields: [animalId], references: [id], onDelete: Cascade)
   breedingDate         DateTime
-  method               BreedingMethod
+  method               String
   bullBreed            String
-  pregnancyStatus      PregnancyStatus @default(PENDING)
+  pregnancyStatus      String    @default("PENDING")
   expectedDeliveryDate DateTime?
   actualDeliveryDate   DateTime?
-  offspringCount       Int             @default(0)
+  offspringCount       Int       @default(0)
   notes                String?
-  createdAt            DateTime        @default(now())
+  createdAt            DateTime  @default(now())
 
   @@index([animalId])
   @@index([pregnancyStatus])
 }
 
 model Expense {
-  id          Int             @id @default(autoincrement())
+  id          Int      @id @default(autoincrement())
   farmId      Int
-  farm        Farm            @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  farm        Farm     @relation(fields: [farmId], references: [id], onDelete: Cascade)
   expenseDate DateTime
-  category    ExpenseCategory
+  category    String
   description String
   amount      Float
-  createdAt   DateTime        @default(now())
+  createdAt   DateTime @default(now())
 
   @@index([farmId])
   @@index([expenseDate])
+  @@index([farmId, expenseDate])
 }
 
 model AnimalSale {
@@ -231,4 +183,21 @@ model AnimalSale {
   createdAt DateTime @default(now())
 
   @@index([animalId])
+}
+
+model Notification {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  farmId    Int?
+  farm      Farm?    @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  type      String
+  title     String
+  message   String
+  severity  String   @default("INFO")
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([isRead])
 }

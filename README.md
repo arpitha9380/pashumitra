@@ -1,23 +1,45 @@
-# Dairy Farm Management System
+# AI-Powered Dairy Farm Management & Decision Support System
 
-A full-stack, production-style web application built to help dairy farmers and livestock managers track cattle, health records, immunizations, feed consumption, milk yields, breeding cycles, farm expenses, and commercial animal sales.
+A full-stack, secure, multi-tenant, AI-powered web application built to help dairy farmers and livestock managers track cattle, health records, immunizations, feed consumption, milk yields, breeding cycles, farm expenses, and commercial animal sales with intelligent decision support.
 
 ---
 
-## 🌟 Features
+## 🌟 Key Features & Capabilities
 
-- **Authentication & Role-Based Access**: Secure JWT authentication with bcrypt password hashing. Roles: `FARMER` and `ADMIN`.
-- **Farm Operations Management**: Support for multiple farm locations per farmer with district, state, area tracking.
-- **Cattle & Livestock Inventory**: Comprehensive cattle profiles (Cows & Buffaloes), tag search, breed/gender/status filters, age/weight sorting.
-- **Animal Profile View**: Multi-tab interface displaying Overview, Medical Health History, Vaccinations, Feed Ration, Milk Yield Curves, Breeding & Sales information.
-- **Clinical Health Monitoring**: Log diseases, symptoms, clinical diagnosis, veterinarian treatments, and dashboard warning alerts.
-- **Immunization & Vaccination Tracking**: Monitor upcoming booster schedules and highlight overdue vaccinations with date-based filtering.
-- **Feed & Ration Management**: Log fodder types (Green fodder, dry fodder, concentrates, silage), quantities, and daily/monthly cost aggregates.
-- **Milk Production Management**: Automatic `totalLiters = morningLiters + eveningLiters` calculation with yield trend visualization.
-- **Breeding & Gestation Tracking**: Record Artificial Insemination (AI) and natural breeding, track pregnancy confirmation, and predict expected delivery dates.
-- **Expense & Commercial Sales Tracking**: Track farm expenditure across 10 categories. Record animal sales with automatic status update to `SOLD`.
-- **Interactive Analytics Dashboard**: Powered by Recharts with 6 dynamic visualizations (Milk trend line, Livestock species pie/donut, Breeds bar chart, Expenses bar, Feed consumption, Top producing animals).
-- **Reports & Data Export**: Filter operational data across custom timeframes (Daily, Weekly, Monthly, Yearly) with instant **CSV Export** and **PDF Report Generation**.
+- **Database & Persistence (SQLite)**:
+  - Database: **SQLite** (`file:./dev.db`) managed via **Prisma ORM**.
+  - No external PostgreSQL service dependency required.
+
+- **Security & Hardened Authentication**:
+  - Fail-safe startup enforcing `JWT_SECRET` environment variables.
+  - Short-lived Access Tokens (15 mins) paired with secure HTTP-only Refresh Tokens (7 days).
+  - Rate limiting via `express-rate-limit` on authentication endpoints.
+  - Global security headers via `helmet` and strict CORS origin controls.
+  - Multi-tenant data isolation guaranteeing farmers access only their authorized farms/animals.
+
+- **AI-Powered Decision Support & Analytics**:
+  - **Milk Yield Forecast Model**: Predicts 7-day milk production output (Liters/day) with confidence indicators based on historical yield curves, age, breed, and feed intake.
+  - **Health Risk Estimation**: Multi-factor AI risk assessment (`LOW`, `MEDIUM`, `HIGH`) evaluating recent yield drops, sickness history, and overdue vaccination schedules.
+  - **AI Insights & Smart Alerts**: Automated watchlist highlighting low producers, health anomalies, and overdue immunization tasks.
+
+- **Notifications & Smart Alert Engine**:
+  - Dedicated notification model and badge UI (`🔔`).
+  - Pluggable `NotificationService` abstraction supporting dev mock logger and live Twilio SMS / WhatsApp providers.
+
+- **Database Performance & Optimization**:
+  - Composite indexes on high-frequency query paths (`[farmId, status]`, `[animalId, productionDate]`, `[animalId, feedDate]`, `[nextDueDate]`).
+  - Structured server-side pagination metadata across list endpoints (`?page=1&limit=20`).
+  - `@tanstack/react-query` integration for frontend request caching, automatic refetching, and state deduplication.
+
+- **Offline PWA & Sync Capabilities**:
+  - Offline local record store for rural environments with auto-sync upon network restoration.
+
+- **Automated Testing Suite**:
+  - Integration test suite powered by **Vitest** and **Supertest** covering Auth, Tenant Isolation, Animal CRUD, Milk logs, Expenses, and AI endpoints.
+
+- **Containerization & Deployment**:
+  - Dockerfiles for backend and frontend SPA.
+  - `docker-compose.yml` for unified local/production orchestration (SQLite + Express + Nginx Frontend).
 
 ---
 
@@ -25,49 +47,38 @@ A full-stack, production-style web application built to help dairy farmers and l
 
 ### Frontend
 - **Framework**: React 18 with TypeScript & Vite
-- **Styling**: Tailwind CSS with custom glassmorphic theme & agricultural color palette
+- **State & Caching**: `@tanstack/react-query` & React Context
+- **Styling**: Tailwind CSS with custom glassmorphic agricultural design system
 - **Routing**: React Router v6
-- **Data Fetching & API**: Axios with central request/response interceptors
+- **Data Fetching**: Axios with refresh token interceptors
 - **Visualizations**: Recharts
-- **Icons**: Lucide React
 - **Document Export**: jsPDF & jsPDF-AutoTable
 
 ### Backend
-- **Runtime**: Node.js & Express.js with TypeScript
-- **Architecture**: REST API architecture
-- **Security**: JWT authentication, bcryptjs, CORS, Zod request validation
-- **Database ORM**: Prisma ORM with PostgreSQL database
+- **Runtime**: Node.js & Express.js with TypeScript (ES Modules)
+- **Security**: JWT, bcryptjs, Helmet, Express-Rate-Limit, Cookie-Parser
+- **Database & ORM**: **SQLite** via **Prisma ORM** (`file:./dev.db`)
+- **Testing**: Vitest & Supertest
 
 ---
 
-## 🗄️ Database Schema & Architecture
+## 🗄️ Database Architecture
 
 ```text
-User
- │
- └── Farms
-      │
-      ├── Animals
-      │    ├── HealthRecords
-      │    ├── Vaccinations
-      │    ├── FeedRecords
-      │    ├── MilkProduction
-      │    ├── BreedingRecords
-      │    └── AnimalSales
-      │
-      └── Expenses
+User (1)
+  │
+  ├── Farm (N)
+  │     ├── Animal (N)
+  │     │     ├── HealthRecord (N)
+  │     │     ├── Vaccination (N)
+  │     │     ├── FeedRecord (N)
+  │     │     ├── MilkProduction (N)
+  │     │     ├── BreedingRecord (N)
+  │     │     └── AnimalSale (N)
+  │     └── Expense (N)
+  │
+  └── Notification (N)
 ```
-
----
-
-## 📊 Dataset & Reference Data Sources
-
-The repository includes a seed dataset inside `dataset/` containing ~100 animals, ~300 vaccinations, ~250 health records, ~1000 feed entries, ~1500 milk production records, ~150 breeding cycles, ~500 expenses, and ~50 sales.
-
-### Real Agricultural Reference Data Sources
-- **FAOSTAT (Food and Agriculture Organization)**: [https://www.fao.org/faostat/en/#data](https://www.fao.org/faostat/en/#data)
-- **Government of India Open Data**: [https://www.data.gov.in/](https://www.data.gov.in/)
-- **Kaggle Agricultural Datasets**: [https://www.kaggle.com/datasets](https://www.kaggle.com/datasets)
 
 ---
 
@@ -80,83 +91,74 @@ The repository includes a seed dataset inside `dataset/` containing ~100 animals
 
 ---
 
-## 🚀 Installation & Quick Start
+## 🚀 Quick Start & Installation
 
-### 1. Prerequisites
-- **Node.js**: v18+ installed
-- **PostgreSQL**: PostgreSQL service running on `localhost:5432`
+### Option A: Local Setup (SQLite)
 
-### 2. Backend Setup & Database Seeding
+1. **Environment Setup**:
+   Copy `.env.example` in `backend/`:
+   ```bash
+   cp backend/.env.example backend/.env
+   ```
+
+2. **Backend Setup (SQLite DB Push & Seed)**:
+   ```bash
+   cd backend
+   npm install
+   npm run db:push
+   npm run db:seed
+   npm run dev
+   ```
+
+3. **Frontend Setup**:
+   ```bash
+   cd ../frontend
+   npm install
+   npm run dev
+   ```
+
+4. **Run Integration Tests**:
+   ```bash
+   cd backend
+   npm test
+   ```
+
+### Option B: Docker Compose Setup
+
+Run the entire stack with one command:
 
 ```bash
-cd backend
-
-# Install dependencies
-npm install
-
-# Run Prisma Database Migrations
-npm run db:migrate
-
-# Seed Database with CSV Dataset (~4,000+ entries)
-npm run db:seed
-
-# Start Express Backend API Server (Port 5000)
-npm run dev
+docker-compose up --build
 ```
 
-### 3. Frontend Setup
-
-```bash
-cd ../frontend
-
-# Install dependencies
-npm install
-
-# Start Vite Development Server (Port 5173)
-npm run dev
-```
-
-Open your browser at `http://localhost:5173` and log in with `farmer@example.com` / `Farmer@123`.
+Access the frontend app at `http://localhost:80`.
 
 ---
 
 ## 📑 API Endpoints Summary
 
-### Authentication
-- `POST /api/auth/register` - Create new user
-- `POST /api/auth/login` - Authenticate & get JWT token
+### Authentication & User Profile
+- `POST /api/auth/register` - Create new farmer/admin user
+- `POST /api/auth/login` - Authenticate & receive Access Token + Refresh Cookie
+- `POST /api/auth/refresh` - Refresh access token silently
+- `POST /api/auth/logout` - Clear refresh token cookie
 - `GET /api/auth/me` - Fetch current user profile
 
 ### Farms & Animals
 - `GET/POST/PUT/DELETE /api/farms` - Farm CRUD operations
-- `GET/POST/PUT/DELETE /api/animals` - Animal inventory & filtering
+- `GET/POST/PUT/DELETE /api/animals` - Animal inventory & filtering (paginated)
 
-### Operations & Records
-- `GET/POST/PUT/DELETE /api/animals/:animalId/health` - Medical health records
-- `GET/POST/PUT/DELETE /api/animals/:animalId/vaccinations` - Immunization records
-- `GET/POST/PUT/DELETE /api/animals/:animalId/feed` - Feed ration logs
-- `GET/POST/PUT/DELETE /api/animals/:animalId/milk` - Morning/Evening milk yields
-- `GET/POST/PUT/DELETE /api/animals/:animalId/breeding` - Gestation records
-- `GET/POST/PUT/DELETE /api/expenses` - Farm expenditures
-- `GET/POST /api/sales` - Commercial animal sales
+### AI Decision Support & Insights
+- `GET /api/ai/insights` - Actionable farm insights & watchlists
+- `GET /api/ai/predict-milk/:animalId` - 7-day milk production forecast
+- `GET /api/ai/health-risk/:animalId` - AI health risk estimation score
 
-### Dashboard & Analytics
-- `GET /api/dashboard/summary` - Aggregate metrics & health alerts
-- `GET /api/dashboard/milk-production` - Daily milk yield trend line
-- `GET /api/dashboard/expenses` - Category expenditure breakdown
-- `GET /api/dashboard/feed-consumption` - Ration utilization by feed type
-- `GET /api/dashboard/top-animals` - Top 10 milk producers
-- `GET /api/dashboard/breeds` - Livestock breed distribution
+### Notifications
+- `GET /api/notifications` - Retrieve smart alerts & unread badge count
+- `PUT /api/notifications/:id/read` - Mark single notification as read
+- `PUT /api/notifications/read-all` - Mark all notifications as read
 
 ---
 
-## 📸 Screenshots
-
-*(Dashboard, Animal Profile, Recharts Visualizations, and Reports Export preview)*
-
----
-
-## 🔮 Future Improvements
-- IoT Smart Collar integration for automated temperature & rumination tracking
-- SMS / WhatsApp alerts for overdue vaccinations and expected delivery dates
-- AI milk yield prediction based on feed intake and lactation cycle
+## 📄 Documentation References
+- [**`PROJECT_OVERVIEW.md`**](file:///c:/Users/student/Desktop/Arpitha/farm/PROJECT_OVERVIEW.md) — Comprehensive architecture breakdown and technical roadmap.

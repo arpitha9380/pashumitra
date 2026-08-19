@@ -1,0 +1,34 @@
+version: '3.8'
+
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: dairy_farm_backend
+    restart: always
+    ports:
+      - "5000:5000"
+    environment:
+      PORT: 5000
+      DATABASE_URL: "file:./dev.db"
+      JWT_SECRET: "dairy_farm_prod_super_secret_jwt_key_change_me"
+      JWT_REFRESH_SECRET: "dairy_farm_prod_refresh_secret_key_change_me"
+      FRONTEND_URL: "http://localhost:80"
+      NODE_ENV: "production"
+    volumes:
+      - sqlite_data:/app/prisma
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: dairy_farm_frontend
+    restart: always
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+
+volumes:
+  sqlite_data:

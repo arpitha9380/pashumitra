@@ -1,4 +1,5 @@
-import { PrismaClient, Role } from '@prisma/client';
+import { PrismaClient } from '@prisma/client';
+import { Role } from '../src/utils/enums.js';
 import bcrypt from 'bcryptjs';
 import { fileURLToPath } from 'url';
 import path from 'path';

@@ -1,43 +1,74 @@
 import React from 'react';
 import { useAuth } from '../context/AuthContext';
-import { Bell, Calendar, UserCheck } from 'lucide-react';
+import { NotificationsDropdown } from './NotificationsDropdown';
+import { Calendar, Search, Menu } from 'lucide-react';
 
 interface NavbarProps {
   title?: string;
   subtitle?: string;
+  onToggleMobileSidebar?: () => void;
 }
 
-export const Navbar: React.FC<NavbarProps> = ({ title = 'Dashboard Overview', subtitle = 'Welcome back to your farm control center' }) => {
+export const Navbar: React.FC<NavbarProps> = ({
+  title = 'Dashboard Overview',
+  subtitle = 'Welcome back to your farm control center',
+  onToggleMobileSidebar,
+}) => {
   const { user } = useAuth();
   const todayStr = new Date().toLocaleDateString('en-IN', {
-    weekday: 'long',
+    weekday: 'short',
     year: 'numeric',
     month: 'short',
     day: 'numeric',
   });
 
   return (
-    <header className="bg-white border-b border-slate-200 px-6 py-4 flex flex-col md:flex-row md:items-center justify-between gap-4 sticky top-0 z-10 shadow-sm">
-      <div>
-        <h1 className="text-xl font-bold text-slate-800 tracking-tight">{title}</h1>
-        <p className="text-xs text-slate-500">{subtitle}</p>
+    <header className="bg-white border-b border-[#DDE5DE] px-4 md:px-6 py-3 flex items-center justify-between gap-4 sticky top-0 z-30 shadow-xs">
+      <div className="flex items-center gap-3">
+        {onToggleMobileSidebar && (
+          <button
+            onClick={onToggleMobileSidebar}
+            className="md:hidden p-2 rounded-xl bg-[#F6F8F5] text-[#17201A] hover:bg-[#EBEFEA] transition-colors"
+          >
+            <Menu className="w-5 h-5" />
+          </button>
+        )}
+        <div>
+          <h1 className="text-lg md:text-xl font-bold text-[#17201A] tracking-tight leading-snug">
+            {title}
+          </h1>
+          <p className="text-[11px] md:text-xs text-[#647067] hidden sm:block">{subtitle}</p>
+        </div>
       </div>
 
-      <div className="flex items-center gap-4">
+      {/* Center Search Bar */}
+      <div className="hidden lg:flex items-center flex-1 max-w-xs relative">
+        <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+        <input
+          type="text"
+          placeholder="Search tag number, breed..."
+          className="w-full pl-9 pr-3 py-1.5 bg-[#F6F8F5] border border-[#DDE5DE] rounded-xl text-xs text-[#17201A] placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#15803D]/40"
+        />
+      </div>
+
+      <div className="flex items-center gap-3">
         {/* Date Display */}
-        <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-100 text-slate-600 text-xs font-medium border border-slate-200">
-          <Calendar className="w-4 h-4 text-emerald-600" />
+        <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#F6F8F5] text-[#647067] text-xs font-semibold border border-[#DDE5DE]">
+          <Calendar className="w-3.5 h-3.5 text-[#15803D]" />
           <span>{todayStr}</span>
         </div>
 
-        {/* User Pill */}
-        <div className="flex items-center gap-3 pl-3 border-l border-slate-200">
-          <div className="w-8 h-8 rounded-full bg-emerald-100 text-emerald-800 font-bold flex items-center justify-center text-xs ring-2 ring-emerald-500/20">
+        {/* Notifications Dropdown */}
+        <NotificationsDropdown />
+
+        {/* User Avatar */}
+        <div className="flex items-center gap-2.5 pl-2 border-l border-[#DDE5DE]">
+          <div className="w-9 h-9 rounded-xl bg-[#15803D] text-white font-bold flex items-center justify-center text-sm shadow-xs">
             {user?.name ? user.name.charAt(0).toUpperCase() : 'U'}
           </div>
-          <div className="hidden lg:block text-left">
-            <div className="text-xs font-bold text-slate-700">{user?.name}</div>
-            <div className="text-[10px] text-slate-400">{user?.email}</div>
+          <div className="hidden xl:block text-left">
+            <div className="text-xs font-bold text-[#17201A] leading-tight">{user?.name}</div>
+            <div className="text-[10px] text-[#647067] font-medium">{user?.role}</div>
           </div>
         </div>
       </div>

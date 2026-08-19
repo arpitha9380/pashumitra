@@ -163,6 +163,8 @@ export interface DashboardSummary {
   pregnantAnimals: number;
   milkTodayLiters: number;
   milkThisMonthLiters: number;
+  avgMilkPerAnimal?: number;
+  estimatedProfit?: number;
   monthlyFeedCost: number;
   monthlyExpenses: number;
   vaccinationsDueSoon: number;

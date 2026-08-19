@@ -1,29 +1,31 @@
 import React, { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { reportService } from '../services/reportService';
 import { exportToCSV, formatDate, formatCurrency } from '../utils/formatters';
 import { exportToPDF } from '../utils/pdfExport';
+import api from '../services/api';
 import {
   FileBarChart,
   Download,
   FileText,
   Calendar,
-  Filter,
+  Sparkles,
   Milk,
-  Wheat,
   Receipt,
-  HeartPulse,
-  Syringe,
-  GitMerge,
-  ShoppingCart,
 } from 'lucide-react';
 
 export const Reports: React.FC = () => {
+  const [searchParams] = useSearchParams();
+  const initialTab = searchParams.get('tab') === 'ai' ? 'ai' : 'reports';
+  const [activeTab, setActiveTab] = useState<'reports' | 'ai'>(initialTab);
+
   const [range, setRange] = useState('monthly');
   const [reportType, setReportType] = useState('all');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
 
   const [data, setData] = useState<any>(null);
+  const [aiInsights, setAiInsights] = useState<any>(null);
   const [loading, setLoading] = useState(false);
 
   const fetchReport = async () => {
@@ -43,8 +45,18 @@ export const Reports: React.FC = () => {
     }
   };
 
+  const fetchAiInsights = async () => {
+    try {
+      const res = await api.get('/ai/insights');
+      if (res.data?.success) setAiInsights(res.data.data);
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
   useEffect(() => {
     fetchReport();
+    fetchAiInsights();
   }, [range, reportType]);
 
   const handleExportCSV = (moduleName: string, rows: any[]) => {
@@ -61,261 +73,216 @@ export const Reports: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-bold text-slate-800">Farm Intelligence Reports</h2>
-          <p className="text-xs text-slate-500">Generate, review, and export comprehensive CSV & PDF operational reports</p>
+          <h2 className="text-xl font-bold text-[#17201A]">Reports & AI Decision Support</h2>
+          <p className="text-xs text-[#647067]">Generate CSV/PDF exports and view automated AI watchlists</p>
+        </div>
+
+        {/* Tab Switcher */}
+        <div className="flex bg-white border border-[#DDE5DE] p-1 rounded-xl shadow-xs">
+          <button
+            onClick={() => setActiveTab('reports')}
+            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-colors ${
+              activeTab === 'reports'
+                ? 'bg-[#F0FDF4] text-[#15803D] border border-[#DCFCE7]'
+                : 'text-[#647067] hover:text-[#17201A]'
+            }`}
+          >
+            <FileBarChart className="w-4 h-4" />
+            <span>Reports & Exports</span>
+          </button>
+          <button
+            onClick={() => setActiveTab('ai')}
+            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-colors ${
+              activeTab === 'ai'
+                ? 'bg-[#15803D] text-white shadow-xs'
+                : 'text-[#647067] hover:text-[#17201A]'
+            }`}
+          >
+            <Sparkles className="w-4 h-4" />
+            <span>AI Insights</span>
+          </button>
         </div>
       </div>
 
-      {/* Filter Options Controls */}
-      <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-4">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Time Horizon</label>
-            <select
-              value={range}
-              onChange={(e) => setRange(e.target.value)}
-              className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-            >
-              <option value="daily">Daily Output</option>
-              <option value="weekly">Weekly Summary (7 Days)</option>
-              <option value="monthly">Monthly Report (Current Month)</option>
-              <option value="yearly">Yearly Overview (Current Year)</option>
-              <option value="custom">Custom Date Range</option>
-            </select>
+      {activeTab === 'ai' ? (
+        <div className="space-y-6">
+          {/* AI Watchlist Banner */}
+          <div className="bg-[#15803D] text-white rounded-3xl p-6 shadow-md space-y-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2 text-emerald-100 font-bold text-xs uppercase tracking-wider">
+                <Sparkles className="w-4 h-4 text-emerald-300" />
+                <span>Automated Farm Watchlists & Anomaly Detection</span>
+              </div>
+              <span className="px-3 py-1 rounded-full text-xs font-bold bg-white/10 border border-white/20">
+                AI Engine Active
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
+              <div className="bg-white/10 backdrop-blur-md p-4 rounded-2xl border border-white/20">
+                <p className="text-[11px] text-emerald-100 uppercase font-bold">Low Milk Output Watchlist</p>
+                <p className="text-2xl font-black text-white mt-1">
+                  {aiInsights?.lowProducersCount || 0} Cattle
+                </p>
+              </div>
+              <div className="bg-white/10 backdrop-blur-md p-4 rounded-2xl border border-white/20">
+                <p className="text-[11px] text-emerald-100 uppercase font-bold">Health Risk Alerts</p>
+                <p className="text-2xl font-black text-rose-200 mt-1">
+                  {aiInsights?.highRiskCount || 0} Alerts
+                </p>
+              </div>
+              <div className="bg-white/10 backdrop-blur-md p-4 rounded-2xl border border-white/20">
+                <p className="text-[11px] text-emerald-100 uppercase font-bold">Overdue Vaccinations</p>
+                <p className="text-2xl font-black text-amber-200 mt-1">
+                  {aiInsights?.overdueVaccinationsCount || 0} Tasks
+                </p>
+              </div>
+            </div>
           </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Module Filter</label>
-            <select
-              value={reportType}
-              onChange={(e) => setReportType(e.target.value)}
-              className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-            >
-              <option value="all">All Modules</option>
-              <option value="milk">Milk Production</option>
-              <option value="feed">Feed Consumption</option>
-              <option value="expense">Expenses</option>
-              <option value="health">Health & Medical</option>
-              <option value="vaccination">Vaccinations</option>
-              <option value="breeding">Breeding & Gestation</option>
-              <option value="sales">Animal Sales</option>
-            </select>
+          {/* AI Recommendations List */}
+          <div className="bg-white rounded-2xl p-6 border border-[#DDE5DE] shadow-xs space-y-4">
+            <h3 className="text-base font-bold text-[#17201A]">AI Priority Action Recommendations</h3>
+            {!aiInsights?.recommendations || aiInsights.recommendations.length === 0 ? (
+              <p className="text-xs text-[#647067] py-6 text-center">No current high-priority anomalies detected across farms.</p>
+            ) : (
+              <div className="space-y-3">
+                {aiInsights.recommendations.map((rec: any, idx: number) => (
+                  <div key={idx} className="p-4 bg-[#F0FDF4] border border-[#DCFCE7] rounded-xl flex items-start gap-3">
+                    <Sparkles className="w-5 h-5 text-[#15803D] shrink-0 mt-0.5" />
+                    <div>
+                      <h4 className="font-bold text-xs text-[#17201A]">{rec.title}</h4>
+                      <p className="text-xs text-[#647067] mt-0.5">{rec.description}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
-
-          {range === 'custom' && (
-            <>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">From Date</label>
-                <input
-                  type="date"
-                  value={startDate}
-                  onChange={(e) => setStartDate(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">To Date</label>
-                <input
-                  type="date"
-                  value={endDate}
-                  onChange={(e) => setEndDate(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700"
-                />
-              </div>
-            </>
-          )}
         </div>
+      ) : (
+        <>
+          {/* Controls Bar */}
+          <div className="bg-white rounded-2xl p-4 border border-[#DDE5DE] shadow-xs flex flex-col md:flex-row items-center justify-between gap-4">
+            <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
+              <div className="flex items-center gap-2">
+                <Calendar className="w-4 h-4 text-slate-400" />
+                <select
+                  value={range}
+                  onChange={(e) => setRange(e.target.value)}
+                  className="px-3 py-2 bg-[#F6F8F5] border border-[#DDE5DE] text-[#17201A] rounded-xl text-xs font-semibold"
+                >
+                  <option value="weekly">Last 7 Days</option>
+                  <option value="monthly">Last 30 Days</option>
+                  <option value="yearly">Last 365 Days</option>
+                  <option value="custom">Custom Range</option>
+                </select>
+              </div>
 
-        {range === 'custom' && (
-          <div className="flex justify-end pt-2">
+              {range === 'custom' && (
+                <div className="flex items-center gap-2">
+                  <input
+                    type="date"
+                    value={startDate}
+                    onChange={(e) => setStartDate(e.target.value)}
+                    className="px-3 py-1.5 bg-[#F6F8F5] border border-[#DDE5DE] text-[#17201A] rounded-xl text-xs"
+                  />
+                  <span className="text-xs text-[#647067]">to</span>
+                  <input
+                    type="date"
+                    value={endDate}
+                    onChange={(e) => setEndDate(e.target.value)}
+                    className="px-3 py-1.5 bg-[#F6F8F5] border border-[#DDE5DE] text-[#17201A] rounded-xl text-xs"
+                  />
+                </div>
+              )}
+            </div>
+
             <button
               onClick={fetchReport}
-              className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs"
+              className="px-4 py-2 bg-[#15803D] hover:bg-[#166534] text-white font-bold rounded-xl text-xs shadow-xs transition-colors"
             >
-              Apply Date Filter
+              Apply Filter
             </button>
           </div>
-        )}
-      </div>
 
-      {loading ? (
-        <div className="py-20 text-center text-slate-400">Compiling report data...</div>
-      ) : !data ? (
-        <div className="py-20 text-center text-slate-400">No report data retrieved.</div>
-      ) : (
-        <div className="space-y-8">
-          {/* Milk Report Section */}
-          {data.milk && (
-            <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
-                <div className="flex items-center gap-3">
-                  <div className="p-2.5 rounded-xl bg-emerald-100 text-emerald-800">
-                    <Milk className="w-5 h-5" />
+          {/* Module Report Cards */}
+          {loading ? (
+            <div className="py-20 text-center text-[#647067]">Generating report data...</div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {/* Milk Production Report */}
+              <div className="bg-white rounded-2xl p-6 border border-[#DDE5DE] shadow-xs space-y-4">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className="p-2.5 rounded-xl bg-[#F0FDF4] text-[#15803D] border border-[#DCFCE7]">
+                      <Milk className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <h3 className="font-bold text-sm text-[#17201A]">Milk Production Report</h3>
+                      <p className="text-xs text-[#647067]">{data?.milkRecords?.length || 0} records logged</p>
+                    </div>
                   </div>
-                  <div>
-                    <h3 className="text-base font-bold text-slate-800">Milk Production Report</h3>
-                    <p className="text-xs text-slate-500">{data.milk.length} records generated</p>
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() => handleExportCSV('milk', data?.milkRecords)}
+                      className="px-3 py-1.5 bg-[#F6F8F5] hover:bg-slate-100 text-[#17201A] font-bold text-xs rounded-xl flex items-center gap-1.5 border border-[#DDE5DE]"
+                    >
+                      <Download className="w-3.5 h-3.5" /> CSV
+                    </button>
+                    <button
+                      onClick={() =>
+                        handleExportPDF(
+                          'milk',
+                          ['Tag', 'Date', 'Morning (L)', 'Evening (L)', 'Total (L)'],
+                          (data?.milkRecords || []).map((m: any) => [m.animal?.tagNumber || 'N/A', formatDate(m.productionDate), m.morningLiters, m.eveningLiters, m.totalLiters])
+                        )
+                      }
+                      className="px-3 py-1.5 bg-[#15803D] hover:bg-[#166534] text-white font-bold text-xs rounded-xl flex items-center gap-1.5 shadow-xs"
+                    >
+                      <FileText className="w-3.5 h-3.5" /> PDF
+                    </button>
                   </div>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() =>
-                      handleExportCSV(
-                        'milk_production',
-                        data.milk.map((m: any) => ({
-                          Tag: m.animal?.tagNumber,
-                          Name: m.animal?.name,
-                          Breed: m.animal?.breed,
-                          Date: m.productionDate.split('T')[0],
-                          MorningLiters: m.morningLiters,
-                          EveningLiters: m.eveningLiters,
-                          TotalLiters: m.totalLiters,
-                          Quality: m.quality,
-                        }))
-                      )
-                    }
-                    className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl"
-                  >
-                    <Download className="w-3.5 h-3.5" /> CSV
-                  </button>
-
-                  <button
-                    onClick={() =>
-                      handleExportPDF(
-                        'Milk Production',
-                        ['Tag Number', 'Animal Name', 'Breed', 'Date', 'Morning (L)', 'Evening (L)', 'Total (L)', 'Quality'],
-                        data.milk.map((m: any) => [
-                          m.animal?.tagNumber,
-                          m.animal?.name,
-                          m.animal?.breed,
-                          formatDate(m.productionDate),
-                          m.morningLiters,
-                          m.eveningLiters,
-                          m.totalLiters,
-                          m.quality,
-                        ])
-                      )
-                    }
-                    className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl"
-                  >
-                    <FileText className="w-3.5 h-3.5" /> PDF
-                  </button>
                 </div>
               </div>
 
-              {/* Table Preview */}
-              <div className="overflow-x-auto max-h-60 custom-scrollbar">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 text-slate-500 font-bold uppercase text-[10px] sticky top-0">
-                    <tr>
-                      <th className="py-2 px-3">Tag</th>
-                      <th className="py-2 px-3">Date</th>
-                      <th className="py-2 px-3">Morning</th>
-                      <th className="py-2 px-3">Evening</th>
-                      <th className="py-2 px-3">Total</th>
-                      <th className="py-2 px-3">Quality</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {data.milk.slice(0, 10).map((m: any) => (
-                      <tr key={m.id}>
-                        <td className="py-2 px-3 font-bold">{m.animal?.tagNumber}</td>
-                        <td className="py-2 px-3">{formatDate(m.productionDate)}</td>
-                        <td className="py-2 px-3">{m.morningLiters} L</td>
-                        <td className="py-2 px-3">{m.eveningLiters} L</td>
-                        <td className="py-2 px-3 font-bold text-emerald-600">{m.totalLiters} L</td>
-                        <td className="py-2 px-3">{m.quality}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+              {/* Expenses Report */}
+              <div className="bg-white rounded-2xl p-6 border border-[#DDE5DE] shadow-xs space-y-4">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className="p-2.5 rounded-xl bg-rose-50 text-rose-700 border border-rose-200">
+                      <Receipt className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <h3 className="font-bold text-sm text-[#17201A]">Expenses Report</h3>
+                      <p className="text-xs text-[#647067]">{data?.expenseRecords?.length || 0} expense entries</p>
+                    </div>
+                  </div>
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() => handleExportCSV('expenses', data?.expenseRecords)}
+                      className="px-3 py-1.5 bg-[#F6F8F5] hover:bg-slate-100 text-[#17201A] font-bold text-xs rounded-xl flex items-center gap-1.5 border border-[#DDE5DE]"
+                    >
+                      <Download className="w-3.5 h-3.5" /> CSV
+                    </button>
+                    <button
+                      onClick={() =>
+                        handleExportPDF(
+                          'expenses',
+                          ['Category', 'Date', 'Amount (₹)', 'Description'],
+                          (data?.expenseRecords || []).map((e: any) => [e.category, formatDate(e.expenseDate), `₹${e.amount}`, e.description])
+                        )
+                      }
+                      className="px-3 py-1.5 bg-[#15803D] hover:bg-[#166534] text-white font-bold text-xs rounded-xl flex items-center gap-1.5 shadow-xs"
+                    >
+                      <FileText className="w-3.5 h-3.5" /> PDF
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
           )}
-
-          {/* Expenses Report Section */}
-          {data.expenses && (
-            <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
-                <div className="flex items-center gap-3">
-                  <div className="p-2.5 rounded-xl bg-rose-100 text-rose-800">
-                    <Receipt className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <h3 className="text-base font-bold text-slate-800">Farm Expenses Report</h3>
-                    <p className="text-xs text-slate-500">{data.expenses.length} records generated</p>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() =>
-                      handleExportCSV(
-                        'farm_expenses',
-                        data.expenses.map((e: any) => ({
-                          Farm: e.farm?.name,
-                          Date: e.expenseDate.split('T')[0],
-                          Category: e.category,
-                          Description: e.description,
-                          Amount: e.amount,
-                        }))
-                      )
-                    }
-                    className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl"
-                  >
-                    <Download className="w-3.5 h-3.5" /> CSV
-                  </button>
-
-                  <button
-                    onClick={() =>
-                      handleExportPDF(
-                        'Farm Expenses',
-                        ['Farm Name', 'Date', 'Category', 'Description', 'Amount'],
-                        data.expenses.map((e: any) => [
-                          e.farm?.name,
-                          formatDate(e.expenseDate),
-                          e.category,
-                          e.description,
-                          formatCurrency(e.amount),
-                        ])
-                      )
-                    }
-                    className="flex items-center gap-1.5 px-3 py-1.5 bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs rounded-xl"
-                  >
-                    <FileText className="w-3.5 h-3.5" /> PDF
-                  </button>
-                </div>
-              </div>
-
-              {/* Table Preview */}
-              <div className="overflow-x-auto max-h-60 custom-scrollbar">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 text-slate-500 font-bold uppercase text-[10px] sticky top-0">
-                    <tr>
-                      <th className="py-2 px-3">Farm</th>
-                      <th className="py-2 px-3">Date</th>
-                      <th className="py-2 px-3">Category</th>
-                      <th className="py-2 px-3">Description</th>
-                      <th className="py-2 px-3">Amount</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {data.expenses.slice(0, 10).map((e: any) => (
-                      <tr key={e.id}>
-                        <td className="py-2 px-3 font-bold">{e.farm?.name}</td>
-                        <td className="py-2 px-3">{formatDate(e.expenseDate)}</td>
-                        <td className="py-2 px-3 font-semibold text-rose-600">{e.category}</td>
-                        <td className="py-2 px-3 truncate max-w-xs">{e.description}</td>
-                        <td className="py-2 px-3 font-bold text-rose-600">{formatCurrency(e.amount)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-        </div>
+        </>
       )}
     </div>
   );

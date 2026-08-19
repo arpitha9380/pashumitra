@@ -2,13 +2,16 @@ import { Response, NextFunction } from 'express';
 import { prisma } from '../utils/prisma.js';
 import { expenseSchema } from '../validators/index.js';
 import { AuthRequest } from '../middleware/authMiddleware.js';
-import { ExpenseCategory } from '@prisma/client';
+import { ExpenseCategory } from '../utils/enums.js';
 
 export const getExpenses = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
     const userId = req.user?.id;
     const isFarmer = req.user?.role !== 'ADMIN';
     const { category, farmId, startDate, endDate } = req.query;
+    const page = parseInt(String(req.query.page || 1), 10);
+    const limit = parseInt(String(req.query.limit || 20), 10);
+    const skip = (page - 1) * limit;
 
     const whereClause: any = {
       ...(isFarmer ? { farm: { userId } } : {}),
@@ -22,15 +25,29 @@ export const getExpenses = async (req: AuthRequest, res: Response, next: NextFun
       if (endDate) whereClause.expenseDate.lte = new Date(String(endDate));
     }
 
-    const expenses = await prisma.expense.findMany({
-      where: whereClause,
-      include: {
-        farm: { select: { id: true, name: true, district: true } },
-      },
-      orderBy: { expenseDate: 'desc' },
-    });
+    const [expenses, total] = await Promise.all([
+      prisma.expense.findMany({
+        where: whereClause,
+        include: {
+          farm: { select: { id: true, name: true, district: true } },
+        },
+        orderBy: { expenseDate: 'desc' },
+        skip,
+        take: limit,
+      }),
+      prisma.expense.count({ where: whereClause }),
+    ]);
 
-    return res.json({ success: true, data: expenses });
+    return res.json({
+      success: true,
+      data: expenses,
+      pagination: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+      },
+    });
   } catch (error) {
     next(error);
   }

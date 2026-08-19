@@ -27,17 +27,35 @@ export const getAllMilk = async (req: AuthRequest, res: Response, next: NextFunc
   try {
     const userId = req.user?.id;
     const isFarmer = req.user?.role !== 'ADMIN';
+    const page = parseInt(String(req.query.page || 1), 10);
+    const limit = parseInt(String(req.query.limit || 20), 10);
+    const skip = (page - 1) * limit;
 
-    const records = await prisma.milkProduction.findMany({
-      where: isFarmer ? { animal: { farm: { userId } } } : {},
-      include: {
-        animal: { select: { id: true, tagNumber: true, name: true, breed: true, species: true } },
+    const whereClause = isFarmer ? { animal: { farm: { userId } } } : {};
+
+    const [records, total] = await Promise.all([
+      prisma.milkProduction.findMany({
+        where: whereClause,
+        include: {
+          animal: { select: { id: true, tagNumber: true, name: true, breed: true, species: true } },
+        },
+        orderBy: { productionDate: 'desc' },
+        skip,
+        take: limit,
+      }),
+      prisma.milkProduction.count({ where: whereClause }),
+    ]);
+
+    return res.json({
+      success: true,
+      data: records,
+      pagination: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
       },
-      orderBy: { productionDate: 'desc' },
-      take: 300,
     });
-
-    return res.json({ success: true, data: records });
   } catch (error) {
     next(error);
   }

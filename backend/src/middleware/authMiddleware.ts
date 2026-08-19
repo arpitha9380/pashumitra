@@ -1,6 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
-import { Role } from '@prisma/client';
+import { Role } from '../utils/enums.js';
 
 export interface AuthRequest extends Request {
   user?: {
@@ -11,6 +11,20 @@ export interface AuthRequest extends Request {
   };
 }
 
+export const getJwtSecret = (): string => {
+  const secret = process.env.JWT_SECRET;
+  if (!secret) {
+    throw new Error('FATAL: JWT_SECRET environment variable is missing.');
+  }
+  return secret;
+};
+
+export const getRefreshSecret = (): string => {
+  const refreshSecret = process.env.JWT_REFRESH_SECRET;
+  if (refreshSecret) return refreshSecret;
+  return getJwtSecret() + '_refresh';
+};
+
 export const authenticateJwt = (req: AuthRequest, res: Response, next: NextFunction) => {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
@@ -19,7 +33,7 @@ export const authenticateJwt = (req: AuthRequest, res: Response, next: NextFunct
 
   const token = authHeader.split(' ')[1];
   try {
-    const secret = process.env.JWT_SECRET || 'dairy_farm_super_secret_jwt_key_2026';
+    const secret = getJwtSecret();
     const decoded = jwt.verify(token, secret) as { id: number; email: string; role: Role; name: string };
     req.user = decoded;
     next();
