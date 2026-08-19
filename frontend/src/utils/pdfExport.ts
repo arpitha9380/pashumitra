@@ -11,7 +11,7 @@ export const exportToPDF = (title: string, headers: string[], dataRows: (string 
 
   doc.setFontSize(10);
   doc.setTextColor(100);
-  doc.text(`Generated on: ${new Date().toLocaleString('en-IN')} | Dairy Farm Management System`, 14, 28);
+  doc.text(`Generated on: ${new Date().toLocaleString('en-IN')} | PashuMitra — AI-Powered Dairy Farm Management & Decision Support System`, 14, 28);
 
   autoTable(doc, {
     startY: 34,

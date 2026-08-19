@@ -61,12 +61,12 @@ export const Reports: React.FC = () => {
 
   const handleExportCSV = (moduleName: string, rows: any[]) => {
     if (!rows || rows.length === 0) return alert('No data to export');
-    exportToCSV(`dairy_farm_${moduleName}_report`, rows);
+    exportToCSV(`pashumitra_${moduleName}_report`, rows);
   };
 
   const handleExportPDF = (moduleName: string, headers: string[], rows: (string | number)[][]) => {
     if (!rows || rows.length === 0) return alert('No data to export');
-    exportToPDF(`Dairy Farm - ${moduleName.toUpperCase()} Report`, headers, rows, `dairy_farm_${moduleName}_report`);
+    exportToPDF(`PashuMitra — Farm Management Report (${moduleName.toUpperCase()})`, headers, rows, `pashumitra_${moduleName}_report`);
   };
 
   return (

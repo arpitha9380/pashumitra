@@ -49,7 +49,7 @@ const menuSections = [
   {
     title: 'INSIGHTS',
     items: [
-      { name: 'AI Insights', href: '/reports?tab=ai', icon: Sparkles },
+      { name: 'AI Insights', href: '/ai-insights', icon: Sparkles },
       { name: 'Reports', href: '/reports', icon: FileBarChart },
     ],
   },
@@ -77,8 +77,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ isMobileOpen = false, onCloseM
             <MilkIcon className="w-6 h-6" />
           </div>
           <div>
-            <h1 className="font-bold text-[#17201A] text-base tracking-tight">DairyFarm Pro</h1>
-            <p className="text-[11px] text-[#15803D] font-semibold">Agricultural Management</p>
+            <h1 className="font-bold text-[#17201A] text-base tracking-tight">🐄 PashuMitra</h1>
+            <p className="text-[11px] text-[#15803D] font-semibold">AI-Powered Dairy Intelligence</p>
           </div>
         </div>
         {onCloseMobile && (

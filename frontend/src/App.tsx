@@ -20,6 +20,8 @@ import { Expenses } from './pages/Expenses';
 import { Sales } from './pages/Sales';
 import { Reports } from './pages/Reports';
 import { Settings } from './pages/Settings';
+import { AIInsights } from './pages/AIInsights';
+import { AICopilotChat } from './components/AICopilotChat';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -57,12 +59,14 @@ export const App: React.FC = () => {
                 <Route path="/sales" element={<Sales />} />
                 <Route path="/reports" element={<Reports />} />
                 <Route path="/settings" element={<Settings />} />
+                <Route path="/ai-insights" element={<AIInsights />} />
               </Route>
             </Route>
 
             {/* Fallback Catch-all */}
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
+          <AICopilotChat />
         </AuthProvider>
       </ThemeProvider>
     </QueryClientProvider>

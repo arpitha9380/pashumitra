@@ -1,6 +1,8 @@
-# AI-Powered Dairy Farm Management & Decision Support System
+# PashuMitra
 
-A full-stack, secure, multi-tenant, AI-powered web application built to help dairy farmers and livestock managers track cattle, health records, immunizations, feed consumption, milk yields, breeding cycles, farm expenses, and commercial animal sales with intelligent decision support.
+PashuMitra is an AI-powered dairy farm management and decision support platform designed to help farmers manage livestock, monitor animal health, track milk production, optimize feed, manage breeding activities, analyze expenses, generate reports, and make data-driven farm decisions.
+
+"PashuMitra" is inspired by the Indian/Sanskrit-rooted concept of "Pashu" (livestock/animals) and "Mitra" (friend/companion), representing an intelligent digital companion for livestock and dairy farm management.
 
 ---
 
@@ -159,6 +161,18 @@ Access the frontend app at `http://localhost:80`.
 - `PUT /api/notifications/read-all` - Mark all notifications as read
 
 ---
+
+## 🧠 AI-Powered Features
+
+The system has been upgraded to a comprehensive Decision Support Platform. The AI capabilities include:
+- **Milk & Profit Forecasting**: Predicts 7/14/30-day milk yield and financial revenue with confidence intervals.
+- **Health Anomaly Detection**: Highlights significant deviations in historical production/feed consumption indicating potential illnesses.
+- **Feed Optimization**: Recommends AI-calculated dry and green fodder rations based on animal weight and yields.
+- **Farm Copilot Chatbot**: Natural language interface allowing farmers to ask dynamic questions regarding their farm data.
+- **Recommendation Engine**: Generates automated CRITICAL/HIGH/MEDIUM/LOW priority alerts based on holistic farm performance.
+- **What-If Simulator**: Run potential scenarios (e.g., +10% feed cost, -5% milk production) to calculate projected P&L without touching production data.
+
+## 🏗️ Architecture & Tech Stack
 
 ## 📄 Documentation References
 - [**`PROJECT_OVERVIEW.md`**](file:///c:/Users/student/Desktop/Arpitha/farm/PROJECT_OVERVIEW.md) — Comprehensive architecture breakdown and technical roadmap.

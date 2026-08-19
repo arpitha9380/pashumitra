@@ -86,7 +86,7 @@ export const Farms: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 className="text-xl font-bold text-[#17201A]">Farm Locations</h2>
-          <p className="text-xs text-[#647067]">Manage your registered dairy farm properties and acreage</p>
+          <p className="text-xs text-[#647067]">Manage your registered PashuMitra farm properties and acreage</p>
         </div>
         <button
           onClick={handleOpenAdd}

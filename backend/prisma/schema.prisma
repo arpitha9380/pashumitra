@@ -16,6 +16,7 @@ model User {
   role          String         @default("FARMER")
   farms         Farm[]
   notifications Notification[]
+  aiConversations AIConversation[]
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
 }
@@ -33,6 +34,9 @@ model Farm {
   animals       Animal[]
   expenses      Expense[]
   notifications Notification[]
+  aiRecommendations AIRecommendation[]
+  aiAnomalies       AIAnomaly[]
+  aiBriefings       AIBriefing[]
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
 
@@ -60,6 +64,8 @@ model Animal {
   milkRecords   MilkProduction[]
   breeding      BreedingRecord[]
   sales         AnimalSale[]
+  aiRecommendations AIRecommendation[]
+  aiAnomalies       AIAnomaly[]
   createdAt     DateTime         @default(now())
   updatedAt     DateTime         @updatedAt
 
@@ -200,4 +206,81 @@ model Notification {
 
   @@index([userId])
   @@index([isRead])
+}
+
+model AIRecommendation {
+  id               Int      @id @default(autoincrement())
+  farmId           Int
+  farm             Farm     @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  animalId         Int?
+  animal           Animal?  @relation(fields: [animalId], references: [id], onDelete: SetNull)
+  title            String
+  priority         String   // CRITICAL, HIGH, MEDIUM, LOW
+  reason           String
+  supportingData   String   // JSON string
+  recommendedAction String
+  status           String   @default("NEW") // NEW, ACKNOWLEDGED, COMPLETED, DISMISSED
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([farmId])
+  @@index([animalId])
+  @@index([priority])
+  @@index([status])
+}
+
+model AIAnomaly {
+  id                  Int      @id @default(autoincrement())
+  farmId              Int
+  farm                Farm     @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  animalId            Int?
+  animal              Animal?  @relation(fields: [animalId], references: [id], onDelete: SetNull)
+  type                String   // MILK, FEED, WEIGHT, HEALTH
+  expectedValue       Float
+  actualValue         Float
+  deviationPercent    Float
+  severity            String   // HIGH, MEDIUM, LOW
+  confidence          Float
+  contributingFactors String   // JSON string
+  createdAt           DateTime @default(now())
+
+  @@index([farmId])
+  @@index([animalId])
+  @@index([severity])
+  @@index([type])
+}
+
+model AIConversation {
+  id        Int                     @id @default(autoincrement())
+  userId    Int
+  user      User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  messages  AIConversationMessage[]
+  createdAt DateTime                @default(now())
+  updatedAt DateTime                @updatedAt
+
+  @@index([userId])
+}
+
+model AIConversationMessage {
+  id             Int            @id @default(autoincrement())
+  conversationId Int
+  conversation   AIConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  role           String         // USER, AI, SYSTEM
+  content        String
+  createdAt      DateTime       @default(now())
+
+  @@index([conversationId])
+}
+
+model AIBriefing {
+  id        Int      @id @default(autoincrement())
+  farmId    Int
+  farm      Farm     @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  content   String   // JSON string representing the briefing structure
+  date      DateTime @default(now())
+  createdAt DateTime @default(now())
+
+  @@index([farmId])
+  @@index([date])
 }

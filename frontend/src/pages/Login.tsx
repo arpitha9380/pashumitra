@@ -42,13 +42,13 @@ export const Login: React.FC = () => {
             <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-white/10 backdrop-blur-md mb-6">
               <MilkIcon className="w-8 h-8 text-white" />
             </div>
-            <h1 className="text-3xl font-extrabold tracking-tight">DairyFarm Pro</h1>
-            <p className="text-xs text-emerald-100 font-semibold mt-1">Agricultural Management Platform</p>
+            <h1 className="text-3xl font-extrabold tracking-tight">PashuMitra</h1>
+            <p className="text-xs text-emerald-100 font-semibold mt-1">AI-Powered Dairy Farm Management</p>
           </div>
 
           <div className="space-y-3 my-8">
             <p className="text-sm text-emerald-100/90 leading-relaxed">
-              Track livestock health, manage milk production logs, optimize fodder costs, and view real-time decision support analytics.
+              Intelligent tools for smarter livestock and dairy farm management.
             </p>
             <div className="flex items-center gap-2 text-xs text-emerald-200 font-semibold pt-2">
               <span className="w-2 h-2 rounded-full bg-emerald-300" />
@@ -57,7 +57,7 @@ export const Login: React.FC = () => {
           </div>
 
           <div className="text-[11px] text-emerald-200/80">
-            © 2026 DairyFarm Pro Inc. All rights reserved.
+            © 2026 PashuMitra. All rights reserved.
           </div>
         </div>
 

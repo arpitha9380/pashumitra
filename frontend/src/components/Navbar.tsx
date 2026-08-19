@@ -2,6 +2,7 @@ import React from 'react';
 import { useAuth } from '../context/AuthContext';
 import { NotificationsDropdown } from './NotificationsDropdown';
 import { Calendar, Search, Menu } from 'lucide-react';
+import { useLocation } from 'react-router-dom';
 
 interface NavbarProps {
   title?: string;
@@ -10,11 +11,74 @@ interface NavbarProps {
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
-  title = 'Dashboard Overview',
-  subtitle = 'Welcome back to your farm control center',
+  title,
+  subtitle,
   onToggleMobileSidebar,
 }) => {
   const { user } = useAuth();
+  const location = useLocation();
+
+  // Determine Title, Subtitle, and Browser Tab Title based on path
+  let currentTitle = title || 'PashuMitra Dashboard';
+  let currentSubtitle = subtitle || 'Welcome back to your farm control center';
+  let tabTitle = 'PashuMitra | Dashboard';
+
+  const path = location.pathname;
+  if (path === '/') {
+    currentTitle = 'PashuMitra Dashboard';
+    currentSubtitle = 'Welcome back to your farm control center';
+    tabTitle = 'PashuMitra | Dashboard';
+  } else if (path.startsWith('/animals')) {
+    currentTitle = 'Livestock Inventory';
+    currentSubtitle = 'Manage tags, breeds, and animal records';
+    tabTitle = 'PashuMitra | Animals';
+  } else if (path === '/health') {
+    currentTitle = 'Herd Health Logs';
+    currentSubtitle = 'Track veterinary diagnoses, treatments, and conditions';
+    tabTitle = 'PashuMitra | Health';
+  } else if (path === '/vaccinations') {
+    currentTitle = 'Vaccination Schedule';
+    currentSubtitle = 'Preventative herd vaccine tracking';
+    tabTitle = 'PashuMitra | Health';
+  } else if (path === '/feed') {
+    currentTitle = 'Feed & Rations';
+    currentSubtitle = 'Track feed logs and optimize daily rations';
+    tabTitle = 'PashuMitra | Feed';
+  } else if (path === '/milk') {
+    currentTitle = 'Milk Yield Logs';
+    currentSubtitle = 'Record morning and evening milking production';
+    tabTitle = 'PashuMitra | Milk Production';
+  } else if (path === '/breeding') {
+    currentTitle = 'Breeding Records';
+    currentSubtitle = 'Track pregnancy status, delivery history, and insemination';
+    tabTitle = 'PashuMitra | Breeding';
+  } else if (path === '/expenses') {
+    currentTitle = 'Farm Expenses';
+    currentSubtitle = 'Track operational expenditures';
+    tabTitle = 'PashuMitra | Dashboard';
+  } else if (path === '/sales') {
+    currentTitle = 'Livestock Sales';
+    currentSubtitle = 'Record commercial animal sale transactions';
+    tabTitle = 'PashuMitra | Dashboard';
+  } else if (path === '/reports') {
+    currentTitle = 'Reports & Exports';
+    currentSubtitle = 'Generate CSV/PDF summaries';
+    tabTitle = 'PashuMitra | Reports';
+  } else if (path === '/ai-insights') {
+    currentTitle = 'PashuMitra AI Insights';
+    currentSubtitle = 'Intelligent watchlists, risk alerts, and profit projections';
+    tabTitle = 'PashuMitra | AI Insights';
+  } else if (path === '/settings') {
+    currentTitle = 'Settings';
+    currentSubtitle = 'System configurations';
+    tabTitle = 'PashuMitra | Settings';
+  }
+
+  // Update browser tab title
+  React.useEffect(() => {
+    document.title = tabTitle;
+  }, [tabTitle]);
+
   const todayStr = new Date().toLocaleDateString('en-IN', {
     weekday: 'short',
     year: 'numeric',
@@ -35,9 +99,9 @@ export const Navbar: React.FC<NavbarProps> = ({
         )}
         <div>
           <h1 className="text-lg md:text-xl font-bold text-[#17201A] tracking-tight leading-snug">
-            {title}
+            {currentTitle}
           </h1>
-          <p className="text-[11px] md:text-xs text-[#647067] hidden sm:block">{subtitle}</p>
+          <p className="text-[11px] md:text-xs text-[#647067] hidden sm:block">{currentSubtitle}</p>
         </div>
       </div>
 
