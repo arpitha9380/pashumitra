@@ -7,6 +7,7 @@ const router = Router();
 router.use(authenticateJwt);
 
 router.get('/milk-forecast/:animalId', getMilkPrediction);
+router.get('/predict-milk/:animalId', getMilkPrediction);
 router.get('/health-risk/:animalId', getHealthRisk);
 router.get('/insights', getInsights);
 router.get('/anomalies', getAnomalies);

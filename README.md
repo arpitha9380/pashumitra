@@ -8,9 +8,9 @@ PashuMitra is an AI-powered dairy farm management and decision support platform 
 
 ## 🌟 Key Features & Capabilities
 
-- **Database & Persistence (SQLite)**:
-  - Database: **SQLite** (`file:./dev.db`) managed via **Prisma ORM**.
-  - No external PostgreSQL service dependency required.
+- **Database & Persistence (PostgreSQL / SQLite)**:
+  - Primary Database: **PostgreSQL** managed via **Prisma ORM**.
+  - Fallback local database: **SQLite** configuration preserved in `schema.sqlite.prisma` for development.
 
 - **Security & Hardened Authentication**:
   - Fail-safe startup enforcing `JWT_SECRET` environment variables.
@@ -33,8 +33,8 @@ PashuMitra is an AI-powered dairy farm management and decision support platform 
   - Structured server-side pagination metadata across list endpoints (`?page=1&limit=20`).
   - `@tanstack/react-query` integration for frontend request caching, automatic refetching, and state deduplication.
 
-- **Offline PWA & Sync Capabilities**:
-  - Offline local record store for rural environments with auto-sync upon network restoration.
+- **Offline Storage Utility (Prototype)**:
+  - Local storage offline record buffer template `offlineStore.ts` implemented for offline logging of milk, feed, and health records, prepared for integration into a future Service Worker.
 
 - **Automated Testing Suite**:
   - Integration test suite powered by **Vitest** and **Supertest** covering Auth, Tenant Isolation, Animal CRUD, Milk logs, Expenses, and AI endpoints.
@@ -59,7 +59,7 @@ PashuMitra is an AI-powered dairy farm management and decision support platform 
 ### Backend
 - **Runtime**: Node.js & Express.js with TypeScript (ES Modules)
 - **Security**: JWT, bcryptjs, Helmet, Express-Rate-Limit, Cookie-Parser
-- **Database & ORM**: **SQLite** via **Prisma ORM** (`file:./dev.db`)
+- **Database & ORM**: **PostgreSQL** via **Prisma ORM** (with local SQLite fallback)
 - **Testing**: Vitest & Supertest
 
 ---
@@ -76,10 +76,17 @@ User (1)
   │     │     ├── FeedRecord (N)
   │     │     ├── MilkProduction (N)
   │     │     ├── BreedingRecord (N)
-  │     │     └── AnimalSale (N)
-  │     └── Expense (N)
+  │     │     ├── AnimalSale (N)
+  │     │     ├── AIRecommendation (N) [SetNull]
+  │     │     └── AIAnomaly (N) [SetNull]
+  │     ├── Expense (N)
+  │     ├── AIRecommendation (N) [Cascade]
+  │     ├── AIAnomaly (N) [Cascade]
+  │     └── AIBriefing (N) [Cascade]
   │
-  └── Notification (N)
+  ├── Notification (N)
+  └── AIConversation (N)
+        └── AIConversationMessage (N)
 ```
 
 ---
@@ -95,19 +102,21 @@ User (1)
 
 ## 🚀 Quick Start & Installation
 
-### Option A: Local Setup (SQLite)
+### Option A: Local Setup (PostgreSQL)
 
 1. **Environment Setup**:
    Copy `.env.example` in `backend/`:
    ```bash
    cp backend/.env.example backend/.env
    ```
+   Provide your local PostgreSQL connection string in the `DATABASE_URL` field.
 
-2. **Backend Setup (SQLite DB Push & Seed)**:
+2. **Backend Setup (PostgreSQL DB Push & Seed)**:
    ```bash
    cd backend
    npm install
-   npm run db:push
+   npm run prisma:generate
+   npx prisma db push --force-reset
    npm run db:seed
    npm run dev
    ```
@@ -125,14 +134,30 @@ User (1)
    npm test
    ```
 
-### Option B: Docker Compose Setup
+### Option B: Local Setup (SQLite Fallback)
+If you prefer SQLite for local development:
+1. Overwrite the main schema with the SQLite backup schema:
+   ```bash
+   cp backend/prisma/schema.sqlite.prisma backend/prisma/schema.prisma
+   ```
+2. Update your `DATABASE_URL` in `backend/.env` to point to SQLite:
+   ```env
+   DATABASE_URL="file:./dev.db"
+   ```
+3. Run schema generation and setup:
+   ```bash
+   cd backend
+   npm run prisma:generate
+   npm run db:push
+   npm run db:seed
+   npm run dev
+   ```
 
-Run the entire stack with one command:
-
+### Option C: Docker Compose Setup (PostgreSQL)
+Run the entire stack using PostgreSQL container orchestration:
 ```bash
 docker-compose up --build
 ```
-
 Access the frontend app at `http://localhost:80`.
 
 ---
@@ -152,8 +177,17 @@ Access the frontend app at `http://localhost:80`.
 
 ### AI Decision Support & Insights
 - `GET /api/ai/insights` - Actionable farm insights & watchlists
-- `GET /api/ai/predict-milk/:animalId` - 7-day milk production forecast
+- `GET /api/ai/predict-milk/:animalId` or `GET /api/ai/milk-forecast/:animalId` - 7-day milk production forecast
 - `GET /api/ai/health-risk/:animalId` - AI health risk estimation score
+- `GET /api/ai/anomalies?farmId=:farmId` - High-severity deviations in production & feed consumption
+- `GET /api/ai/profit-forecast?farmId=:farmId` - 7/14/30-day profit projections and revenue forecasting
+- `GET /api/ai/feed-recommendations/:animalId` - Optimal green and dry fodder recommendations
+- `POST /api/ai/simulation` - Scenario builder & What-If simulator (e.g. fodder costs, yields)
+- `GET /api/ai/recommendations?farmId=:farmId` - Multi-priority smart farm recommendation cards
+- `GET /api/ai/briefing?farmId=:farmId` - Personalized daily text briefing summary
+- `POST /api/ai/copilot` - Ask farm copilot chatbot questions (natural language interface)
+- `GET /api/ai/animal-profile/:animalId` - Unified profile synthesis for a single animal
+- `POST /api/ai/report` - Custom farm operations report generator
 
 ### Notifications
 - `GET /api/notifications` - Retrieve smart alerts & unread badge count

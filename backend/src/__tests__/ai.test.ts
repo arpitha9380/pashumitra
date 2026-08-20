@@ -29,6 +29,39 @@ describe('AI & Notification API Endpoints', () => {
     expect(Array.isArray(response.body.data)).toBe(true);
   });
 
+  it('should support both predict-milk and milk-forecast endpoints', async () => {
+    if (!authToken) return;
+
+    // Retrieve animal list to find a valid animal ID for the user
+    const animalsResponse = await request(app)
+      .get('/api/animals')
+      .set('Authorization', `Bearer ${authToken}`);
+
+    expect(animalsResponse.status).toBe(200);
+    const animals = animalsResponse.body.data || [];
+
+    let testAnimalId = 9999;
+    if (animals.length > 0) {
+      testAnimalId = animals[0].id;
+    }
+
+    // Call both predict-milk and milk-forecast
+    const resPredict = await request(app)
+      .get(`/api/ai/predict-milk/${testAnimalId}`)
+      .set('Authorization', `Bearer ${authToken}`);
+
+    const resForecast = await request(app)
+      .get(`/api/ai/milk-forecast/${testAnimalId}`)
+      .set('Authorization', `Bearer ${authToken}`);
+
+    expect(resPredict.status).toBe(resForecast.status);
+    expect(resPredict.body.success).toBe(resForecast.body.success);
+    if (animals.length > 0) {
+      expect(resPredict.status).not.toBe(404);
+      expect(resForecast.status).not.toBe(404);
+    }
+  });
+
   it('should fetch Notifications for authenticated user', async () => {
     if (!authToken) return;
     const response = await request(app)
