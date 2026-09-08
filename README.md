@@ -210,3 +210,6 @@ The system has been upgraded to a comprehensive Decision Support Platform. The A
 
 ## 📄 Documentation References
 - [**`PROJECT_OVERVIEW.md`**](file:///c:/Users/student/Desktop/Arpitha/farm/PROJECT_OVERVIEW.md) — Comprehensive architecture breakdown and technical roadmap.
+
+
+deployed link: https://pashumitra-i941.onrender.com/
