@@ -17,6 +17,9 @@ import dashboardRoutes from './routes/dashboardRoutes.js';
 import reportRoutes from './routes/reportRoutes.js';
 import aiRoutes from './routes/aiRoutes.js';
 import notificationRoutes from './routes/notificationRoutes.js';
+import workforceRoutes from './routes/workforceRoutes.js';
+import monitoringRoutes from './routes/monitoringRoutes.js';
+import adminRoutes from './routes/adminRoutes.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { authRateLimiter, apiRateLimiter } from './middleware/rateLimiter.js';
 
@@ -24,19 +27,34 @@ dotenv.config();
 
 const app = express();
 
+// Trust reverse proxy headers (required on Render for secure cookies and rate limiting)
+app.set('trust proxy', 1);
+
 // Security Headers with Helmet
 app.use(helmet({
   crossOriginResourcePolicy: { policy: 'cross-origin' },
 }));
 
-// CORS Configuration
+// CORS Configuration (supports comma-separated origins, strips trailing slashes)
+const allowedOrigins = (process.env.FRONTEND_URL || 'http://localhost:5173')
+  .split(',')
+  .map((origin) => origin.trim().replace(/\/+$/, ''))
+  .filter(Boolean);
+
 app.use(cors({
-  origin: process.env.FRONTEND_URL || 'http://localhost:5173',
+  origin: (origin, callback) => {
+    if (!origin) return callback(null, true);
+    const normalized = origin.replace(/\/+$/, '');
+    if (allowedOrigins.includes(normalized)) {
+      return callback(null, true);
+    }
+    return callback(new Error(`Origin ${origin} not allowed by CORS`));
+  },
   credentials: true,
 }));
 
 app.use(cookieParser());
-app.use(express.json());
+app.use(express.json({ limit: '8mb' }));
 
 // General Rate Limiter for all API routes
 app.use('/api', apiRateLimiter);
@@ -66,6 +84,9 @@ app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/reports', reportRoutes);
 app.use('/api/ai', aiRoutes);
 app.use('/api/notifications', notificationRoutes);
+app.use('/api/workforce', workforceRoutes);
+app.use('/api/monitoring', monitoringRoutes);
+app.use('/api/admin', adminRoutes);
 
 // Error Handler
 app.use(errorHandler);

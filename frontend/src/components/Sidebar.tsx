@@ -18,6 +18,9 @@ import {
   MilkIcon,
   X,
   Sparkles,
+  Users,
+  Camera,
+  ShieldCheck,
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -44,6 +47,8 @@ const menuSections = [
       { name: 'Breeding', href: '/breeding', icon: GitMerge },
       { name: 'Expenses', href: '/expenses', icon: Receipt },
       { name: 'Sales', href: '/sales', icon: ShoppingCart },
+      { name: 'Workforce', href: '/workforce', icon: Users },
+      { name: 'Farm Monitoring', href: '/monitoring', icon: Camera },
     ],
   },
   {
@@ -118,6 +123,27 @@ export const Sidebar: React.FC<SidebarProps> = ({ isMobileOpen = false, onCloseM
             })}
           </div>
         ))}
+        {(user?.role === 'SUPER_ADMIN' || user?.role === 'ADMIN') && (
+          <div className="space-y-1.5">
+            <p className="px-3 text-[10px] font-bold uppercase tracking-wider text-[#647067]">
+              ADMINISTRATION
+            </p>
+            <NavLink
+              to="/admin"
+              onClick={onCloseMobile}
+              className={({ isActive }) =>
+                `flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-semibold transition-all duration-150 ${
+                  isActive
+                    ? 'bg-[#F0FDF4] text-[#15803D] font-bold border border-[#DCFCE7] shadow-xs'
+                    : 'text-[#647067] hover:text-[#17201A] hover:bg-[#F6F8F5]'
+                }`
+              }
+            >
+              <ShieldCheck className="w-4 h-4 flex-shrink-0" />
+              <span>Super Admin</span>
+            </NavLink>
+          </div>
+        )}
       </nav>
 
       {/* User Footer & Logout */}

@@ -1,8 +1,8 @@
 import api from './api';
 
 export const milkService = {
-  getAllMilk: async () => {
-    const response = await api.get('/milk');
+  getAllMilk: async (params?: Record<string, any>) => {
+    const response = await api.get('/milk', { params });
     return response.data;
   },
   getAnimalMilk: async (animalId: number) => {

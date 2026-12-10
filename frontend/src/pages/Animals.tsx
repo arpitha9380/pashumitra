@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { animalService } from '../services/animalService';
 import { farmService } from '../services/farmService';
 import { Animal, Farm, Species, Gender, AnimalStatus } from '../types';
@@ -25,7 +25,15 @@ export const Animals: React.FC = () => {
   const [editingAnimal, setEditingAnimal] = useState<Animal | null>(null);
 
   // Filters & Search
-  const [search, setSearch] = useState('');
+  const [searchParams] = useSearchParams();
+  const [search, setSearch] = useState(() => searchParams.get('search') || '');
+
+  useEffect(() => {
+    const paramSearch = searchParams.get('search');
+    if (paramSearch !== null) {
+      setSearch(paramSearch);
+    }
+  }, [searchParams]);
   const [selectedSpecies, setSelectedSpecies] = useState('');
   const [selectedBreed, setSelectedBreed] = useState('');
   const [selectedGender, setSelectedGender] = useState('');

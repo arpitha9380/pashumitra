@@ -2,17 +2,18 @@ import { Response, NextFunction } from 'express';
 import { prisma } from '../utils/prisma.js';
 import { breedingSchema } from '../validators/index.js';
 import { AuthRequest } from '../middleware/authMiddleware.js';
+import { parsePositiveInt } from '../utils/params.js';
+import { checkFarmAccess, getAnimalWhereForUser } from '../utils/accessControl.js';
 
 export const getAnimalBreeding = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
-    const animalId = parseInt(String(req.params.animalId), 10);
-    const userId = req.user?.id;
-    const isFarmer = req.user?.role !== 'ADMIN';
+    const animalId = parsePositiveInt(req.params.animalId);
+    if (!animalId) return res.status(400).json({ success: false, message: 'Invalid animal ID' });
 
     const records = await prisma.breedingRecord.findMany({
       where: {
         animalId,
-        ...(isFarmer ? { animal: { farm: { userId } } } : {}),
+        animal: getAnimalWhereForUser(req.user),
       },
       orderBy: { breedingDate: 'desc' },
     });
@@ -25,12 +26,14 @@ export const getAnimalBreeding = async (req: AuthRequest, res: Response, next: N
 
 export const getAllBreeding = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
-    const userId = req.user?.id;
-    const isFarmer = req.user?.role !== 'ADMIN';
     const { status } = req.query;
+    const farmId = parsePositiveInt(req.query.farmId);
+
+    const animalFilter: any = { ...getAnimalWhereForUser(req.user) };
+    if (farmId) animalFilter.farmId = farmId;
 
     const whereClause: any = {
-      ...(isFarmer ? { animal: { farm: { userId } } } : {}),
+      animal: animalFilter,
     };
 
     if (status) {
@@ -40,7 +43,7 @@ export const getAllBreeding = async (req: AuthRequest, res: Response, next: Next
     const records = await prisma.breedingRecord.findMany({
       where: whereClause,
       include: {
-        animal: { select: { id: true, tagNumber: true, name: true, breed: true, species: true } },
+        animal: { select: { id: true, tagNumber: true, name: true, breed: true, species: true, farmId: true } },
       },
       orderBy: { breedingDate: 'desc' },
     });
@@ -53,15 +56,16 @@ export const getAllBreeding = async (req: AuthRequest, res: Response, next: Next
 
 export const createBreeding = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
-    const animalIdParam = parseInt(String(req.params.animalId), 10);
+    const animalIdParam = parsePositiveInt(req.params.animalId);
     const validated = breedingSchema.parse({ ...req.body, animalId: animalIdParam || req.body.animalId });
-    const userId = req.user?.id;
-    const isFarmer = req.user?.role !== 'ADMIN';
 
     const animal = await prisma.animal.findFirst({
-      where: { id: validated.animalId, ...(isFarmer ? { farm: { userId } } : {}) },
+      where: { id: validated.animalId, ...getAnimalWhereForUser(req.user) },
     });
     if (!animal) return res.status(404).json({ success: false, message: 'Animal not found or unauthorized' });
+
+    const access = await checkFarmAccess(req.user, animal.farmId, 'WRITE');
+    if (!access.allowed) return res.status(access.status).json({ success: false, message: access.message });
 
     const record = await prisma.breedingRecord.create({
       data: {
@@ -88,14 +92,17 @@ export const createBreeding = async (req: AuthRequest, res: Response, next: Next
 
 export const updateBreeding = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
-    const id = parseInt(String(req.params.id), 10);
-    const userId = req.user?.id;
-    const isFarmer = req.user?.role !== 'ADMIN';
+    const id = parsePositiveInt(req.params.id);
+    if (!id) return res.status(400).json({ success: false, message: 'Invalid breeding record ID' });
 
     const existing = await prisma.breedingRecord.findFirst({
-      where: { id, ...(isFarmer ? { animal: { farm: { userId } } } : {}) },
+      where: { id, animal: getAnimalWhereForUser(req.user) },
+      include: { animal: { select: { farmId: true } } },
     });
     if (!existing) return res.status(404).json({ success: false, message: 'Breeding record not found' });
+
+    const access = await checkFarmAccess(req.user, existing.animal.farmId, 'WRITE');
+    if (!access.allowed) return res.status(access.status).json({ success: false, message: access.message });
 
     const validated = breedingSchema.parse(req.body);
 
@@ -124,14 +131,17 @@ export const updateBreeding = async (req: AuthRequest, res: Response, next: Next
 
 export const deleteBreeding = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
-    const id = parseInt(String(req.params.id), 10);
-    const userId = req.user?.id;
-    const isFarmer = req.user?.role !== 'ADMIN';
+    const id = parsePositiveInt(req.params.id);
+    if (!id) return res.status(400).json({ success: false, message: 'Invalid breeding record ID' });
 
     const existing = await prisma.breedingRecord.findFirst({
-      where: { id, ...(isFarmer ? { animal: { farm: { userId } } } : {}) },
+      where: { id, animal: getAnimalWhereForUser(req.user) },
+      include: { animal: { select: { farmId: true } } },
     });
     if (!existing) return res.status(404).json({ success: false, message: 'Breeding record not found' });
+
+    const access = await checkFarmAccess(req.user, existing.animal.farmId, 'WRITE');
+    if (!access.allowed) return res.status(access.status).json({ success: false, message: access.message });
 
     await prisma.breedingRecord.delete({ where: { id } });
     return res.json({ success: true, message: 'Breeding record deleted' });

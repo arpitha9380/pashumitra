@@ -2,17 +2,26 @@ import { Response, NextFunction } from 'express';
 import { prisma } from '../utils/prisma.js';
 import { farmSchema } from '../validators/index.js';
 import { AuthRequest } from '../middleware/authMiddleware.js';
+import { parsePositiveInt } from '../utils/params.js';
+import {
+  checkFarmAccess,
+  getFarmWhereForUser,
+  isFarmOwnerOrMultiManager,
+} from '../utils/accessControl.js';
 
 export const getFarms = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
-    const userId = req.user?.id;
-    const isFarmer = req.user?.role !== 'ADMIN';
-
     const farms = await prisma.farm.findMany({
-      where: isFarmer ? { userId } : {},
+      where: getFarmWhereForUser(req.user),
       include: {
+        user: { select: { id: true, name: true, email: true } },
+        assignments: {
+          include: {
+            user: { select: { id: true, name: true, email: true, role: true } },
+          },
+        },
         _count: {
-          select: { animals: true, expenses: true },
+          select: { animals: true, expenses: true, workforce: true, monitoringPhotos: true },
         },
       },
       orderBy: { createdAt: 'desc' },
@@ -26,18 +35,27 @@ export const getFarms = async (req: AuthRequest, res: Response, next: NextFuncti
 
 export const getFarmById = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
-    const farmId = parseInt(String(req.params.id), 10);
-    const userId = req.user?.id;
-    const isFarmer = req.user?.role !== 'ADMIN';
+    const farmId = parsePositiveInt(req.params.id);
+    if (!farmId) {
+      return res.status(400).json({ success: false, message: 'Invalid farm ID' });
+    }
 
-    const farm = await prisma.farm.findFirst({
-      where: {
-        id: farmId,
-        ...(isFarmer ? { userId } : {}),
-      },
+    const access = await checkFarmAccess(req.user, farmId, 'READ');
+    if (!access.allowed) {
+      return res.status(access.status).json({ success: false, message: access.message });
+    }
+
+    const farm = await prisma.farm.findUnique({
+      where: { id: farmId },
       include: {
+        user: { select: { id: true, name: true, email: true } },
+        assignments: {
+          include: {
+            user: { select: { id: true, name: true, email: true, role: true } },
+          },
+        },
         _count: {
-          select: { animals: true, expenses: true },
+          select: { animals: true, expenses: true, workforce: true, monitoringPhotos: true },
         },
         animals: {
           take: 5,
@@ -45,10 +63,6 @@ export const getFarmById = async (req: AuthRequest, res: Response, next: NextFun
         },
       },
     });
-
-    if (!farm) {
-      return res.status(404).json({ success: false, message: 'Farm not found' });
-    }
 
     return res.json({ success: true, data: farm });
   } catch (error) {
@@ -61,10 +75,18 @@ export const createFarm = async (req: AuthRequest, res: Response, next: NextFunc
     const userId = req.user?.id;
     if (!userId) return res.status(401).json({ success: false, message: 'Unauthorized' });
 
+    if (!isFarmOwnerOrMultiManager(req.user?.role)) {
+      return res.status(403).json({
+        success: false,
+        message: 'Only Farm Owners, Multi-Farm Managers, or Super Admins can register new farms',
+      });
+    }
+
     const validated = farmSchema.parse(req.body);
     const farm = await prisma.farm.create({
       data: {
         ...validated,
+        milkPricePerLiter: validated.milkPricePerLiter ?? 50,
         userId,
       },
     });
@@ -80,15 +102,14 @@ export const createFarm = async (req: AuthRequest, res: Response, next: NextFunc
 
 export const updateFarm = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
-    const farmId = parseInt(String(req.params.id), 10);
-    const userId = req.user?.id;
-    const isFarmer = req.user?.role !== 'ADMIN';
+    const farmId = parsePositiveInt(req.params.id);
+    if (!farmId) {
+      return res.status(400).json({ success: false, message: 'Invalid farm ID' });
+    }
 
-    const existing = await prisma.farm.findFirst({
-      where: { id: farmId, ...(isFarmer ? { userId } : {}) },
-    });
-    if (!existing) {
-      return res.status(404).json({ success: false, message: 'Farm not found or unauthorized' });
+    const access = await checkFarmAccess(req.user, farmId, 'OWNER');
+    if (!access.allowed) {
+      return res.status(access.status).json({ success: false, message: access.message });
     }
 
     const validated = farmSchema.parse(req.body);
@@ -108,15 +129,14 @@ export const updateFarm = async (req: AuthRequest, res: Response, next: NextFunc
 
 export const deleteFarm = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
-    const farmId = parseInt(String(req.params.id), 10);
-    const userId = req.user?.id;
-    const isFarmer = req.user?.role !== 'ADMIN';
+    const farmId = parsePositiveInt(req.params.id);
+    if (!farmId) {
+      return res.status(400).json({ success: false, message: 'Invalid farm ID' });
+    }
 
-    const existing = await prisma.farm.findFirst({
-      where: { id: farmId, ...(isFarmer ? { userId } : {}) },
-    });
-    if (!existing) {
-      return res.status(404).json({ success: false, message: 'Farm not found or unauthorized' });
+    const access = await checkFarmAccess(req.user, farmId, 'OWNER');
+    if (!access.allowed) {
+      return res.status(access.status).json({ success: false, message: access.message });
     }
 
     await prisma.farm.delete({ where: { id: farmId } });

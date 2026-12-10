@@ -1,4 +1,5 @@
 import { prisma } from '../../utils/prisma.js';
+import { DEFAULT_MILK_PRICE_PER_LITER } from '../../utils/constants.js';
 
 export const generateDailyBriefing = async (farmId: number) => {
   const farm = await prisma.farm.findUnique({
@@ -53,7 +54,7 @@ export const generateDailyBriefing = async (farmId: number) => {
      alerts.push("No critical priority alerts today.");
   }
 
-  const estimatedRevenue = expectedMilk * 40; // Assuming Rs 40/L
+  const estimatedRevenue = expectedMilk * (farm.milkPricePerLiter || DEFAULT_MILK_PRICE_PER_LITER);
 
   const content = {
     greeting,

@@ -1,12 +1,13 @@
 import axios from 'axios';
 
 const getBaseURL = () => {
-  const apiUrl = import.meta.env.VITE_API_URL || '';
-  if (!apiUrl) {
+  const envUrl = import.meta.env.VITE_API_URL?.trim();
+  const rawBase = envUrl || (import.meta.env.DEV ? 'http://localhost:5000' : '');
+  if (!rawBase) {
     return '/api';
   }
-  // Ensure we don't double append /api
-  const cleanedUrl = apiUrl.replace(/\/api\/?$/, '');
+  // Strip trailing slashes and /api suffix to prevent double slashes or /api/api
+  const cleanedUrl = rawBase.replace(/\/+$/, '').replace(/\/api$/, '');
   return `${cleanedUrl}/api`;
 };
 
@@ -74,7 +75,7 @@ api.interceptors.response.use(
       isRefreshing = true;
 
       try {
-        const refreshRes = await axios.post('/api/auth/refresh', {}, { withCredentials: true });
+        const refreshRes = await axios.post(`${getBaseURL()}/auth/refresh`, {}, { withCredentials: true });
         if (refreshRes.data?.success && refreshRes.data?.data?.token) {
           const newToken = refreshRes.data.data.token;
           localStorage.setItem('dairy_farm_token', newToken);

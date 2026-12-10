@@ -1,8 +1,8 @@
 import api from './api';
 
 export const salesService = {
-  getSales: async () => {
-    const response = await api.get('/sales');
+  getSales: async (farmId?: number) => {
+    const response = await api.get('/sales', { params: farmId ? { farmId } : undefined });
     return response.data;
   },
   createSale: async (data: any) => {

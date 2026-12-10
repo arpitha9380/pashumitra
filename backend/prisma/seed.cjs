@@ -34,15 +34,28 @@ async function main() {
         where: { email: 'admin@example.com' },
         update: {},
         create: {
-            name: 'Dr. Anand Kumar (Admin)',
+            name: 'Dr. Anand Kumar (Super Admin)',
             email: 'admin@example.com',
             passwordHash: adminPasswordHash,
             phone: '+91 91234 56789',
-            role: 'ADMIN',
+            role: 'SUPER_ADMIN',
         },
     });
 
-    console.log(`Created Users: ${demoFarmer.email}, ${demoAdmin.email}`);
+    const managerPasswordHash = await bcryptjs_1.default.hash('Manager@123', 10);
+    const demoManager = await prisma.user.upsert({
+        where: { email: 'manager@example.com' },
+        update: {},
+        create: {
+            name: 'Ramesh Patil (Farm Manager)',
+            email: 'manager@example.com',
+            passwordHash: managerPasswordHash,
+            phone: '+91 98450 11223',
+            role: 'FARM_MANAGER',
+        },
+    });
+
+    console.log(`Created Users: ${demoFarmer.email}, ${demoAdmin.email}, ${demoManager.email}`);
 
     // 2. Create Demo Farms for demoFarmer
     const farmData = [
@@ -255,6 +268,52 @@ async function main() {
                 notes: row.notes || null,
             }
         });
+    }
+
+    // 11. Seed Farm Assignments for demoManager (Farm 1 & Farm 2)
+    for (const targetFarm of createdFarms.slice(0, 2)) {
+        await prisma.farmAssignment.upsert({
+            where: { userId_farmId: { userId: demoManager.id, farmId: targetFarm.id } },
+            update: {},
+            create: {
+                userId: demoManager.id,
+                farmId: targetFarm.id,
+                role: 'FARM_MANAGER',
+                canEditRecords: true,
+                canManageStaff: true,
+            },
+        });
+    }
+
+    // 12. Seed Workforce Members (Farm staff records, not login accounts)
+    const sampleWorkforce = [
+        { staffCode: 'STF-101', name: 'Basavaraj K.', phone: '+91 98801 11201', position: 'MILKING', responsibilities: 'Morning and evening milking parlor operations & udder hygiene', status: 'ACTIVE' },
+        { staffCode: 'STF-102', name: 'Lakshmi Devi', phone: '+91 98801 11202', position: 'ANIMAL_CARE', responsibilities: 'Calf rearing, calving assistance, and daily health observation', status: 'ACTIVE' },
+        { staffCode: 'STF-103', name: 'Manjunath S.', phone: '+91 98801 11203', position: 'FEEDING', responsibilities: 'Chaff cutting, silage mixing, and ration distribution', status: 'ACTIVE' },
+        { staffCode: 'STF-104', name: 'Kavitha R.', phone: '+91 98801 11204', position: 'HYGIENE', responsibilities: 'Barn sanitization, waste drainage, and water trough cleaning', status: 'ACTIVE' },
+        { staffCode: 'STF-105', name: 'Mahesh Gowda', phone: '+91 98801 11205', position: 'VET_ASSISTANT', responsibilities: 'Vaccination scheduling support and first-aid records', status: 'ON_LEAVE' },
+        { staffCode: 'STF-106', name: 'Shankar N.', phone: '+91 98801 11206', position: 'MAINTENANCE', responsibilities: 'Milking machine upkeep, cooling tank & electrical checks', status: 'ACTIVE' },
+    ];
+    for (let i = 0; i < createdFarms.length; i++) {
+        const farm = createdFarms[i];
+        for (let j = 0; j < 3; j++) {
+            const tmpl = sampleWorkforce[(i + j) % sampleWorkforce.length];
+            const code = `F${farm.id}-${tmpl.staffCode}`;
+            await prisma.workforceMember.upsert({
+                where: { farmId_staffCode: { farmId: farm.id, staffCode: code } },
+                update: {},
+                create: {
+                    farmId: farm.id,
+                    staffCode: code,
+                    name: tmpl.name,
+                    phone: tmpl.phone,
+                    position: tmpl.position,
+                    responsibilities: tmpl.responsibilities,
+                    joiningDate: new Date('2024-03-15'),
+                    status: tmpl.status,
+                },
+            });
+        }
     }
 
     console.log('--- SQLite Database Seeding Completed Successfully! ---');

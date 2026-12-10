@@ -1,8 +1,8 @@
 import api from './api';
 
 export const vaccinationService = {
-  getAllVaccinations: async (filter?: 'upcoming' | 'overdue' | 'all') => {
-    const response = await api.get('/vaccinations', { params: { filter } });
+  getAllVaccinations: async (filter?: 'upcoming' | 'overdue' | 'all', farmId?: number) => {
+    const response = await api.get('/vaccinations', { params: { filter, ...(farmId ? { farmId } : {}) } });
     return response.data;
   },
   getAnimalVaccinations: async (animalId: number) => {

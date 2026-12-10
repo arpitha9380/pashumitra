@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { vaccinationService } from '../services/vaccinationService';
 import { animalService } from '../services/animalService';
-import { Vaccination, Animal } from '../types';
+import { farmService } from '../services/farmService';
+import { Vaccination, Animal, Farm } from '../types';
 import { Modal } from '../components/Modal';
 import { formatDate } from '../utils/formatters';
 import { Syringe, Plus, Edit3, Trash2, Calendar, AlertCircle, CheckCircle2 } from 'lucide-react';
@@ -9,6 +10,8 @@ import { Syringe, Plus, Edit3, Trash2, Calendar, AlertCircle, CheckCircle2 } fro
 export const Vaccinations: React.FC = () => {
   const [records, setRecords] = useState<Vaccination[]>([]);
   const [animals, setAnimals] = useState<Animal[]>([]);
+  const [farms, setFarms] = useState<Farm[]>([]);
+  const [farmFilter, setFarmFilter] = useState('');
   const [filter, setFilter] = useState<'all' | 'upcoming' | 'overdue'>('all');
   const [loading, setLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -26,11 +29,14 @@ export const Vaccinations: React.FC = () => {
   const fetchData = async () => {
     setLoading(true);
     try {
-      const [vRes, animRes] = await Promise.all([
-        vaccinationService.getAllVaccinations(filter),
-        animalService.getAnimals({ limit: 500 }),
+      const parsedFarm = farmFilter ? parseInt(farmFilter, 10) : undefined;
+      const [vRes, animRes, farmRes] = await Promise.all([
+        vaccinationService.getAllVaccinations(filter, parsedFarm),
+        animalService.getAnimals({ limit: 500, ...(parsedFarm ? { farmId: parsedFarm } : {}) }),
+        farmService.getFarms(),
       ]);
       if (vRes.success) setRecords(vRes.data);
+      if (farmRes.success) setFarms(farmRes.data);
       if (animRes.success) {
         setAnimals(animRes.data);
         if (animRes.data.length > 0) setFormData((prev) => ({ ...prev, animalId: animRes.data[0].id }));
@@ -44,7 +50,7 @@ export const Vaccinations: React.FC = () => {
 
   useEffect(() => {
     fetchData();
-  }, [filter]);
+  }, [filter, farmFilter]);
 
   const handleOpenAdd = () => {
     setEditingRecord(null);
@@ -107,13 +113,27 @@ export const Vaccinations: React.FC = () => {
           <h2 className="text-xl font-bold text-slate-800">Vaccination Management</h2>
           <p className="text-xs text-slate-500">Track immunization schedules, booster due dates & overdue alerts</p>
         </div>
-        <button
-          onClick={handleOpenAdd}
-          className="flex items-center justify-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs shadow-lg shadow-emerald-900/30 transition-all"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Record Vaccination</span>
-        </button>
+        <div className="flex items-center gap-3">
+          <select
+            value={farmFilter}
+            onChange={(e) => setFarmFilter(e.target.value)}
+            className="px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700"
+          >
+            <option value="">All Farms</option>
+            {farms.map((f) => (
+              <option key={f.id} value={f.id}>
+                {f.name}
+              </option>
+            ))}
+          </select>
+          <button
+            onClick={handleOpenAdd}
+            className="flex items-center justify-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs shadow-lg shadow-emerald-900/30 transition-all"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Record Vaccination</span>
+          </button>
+        </div>
       </div>
 
       {/* Filter Tabs */}

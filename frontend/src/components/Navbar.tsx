@@ -1,8 +1,8 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { NotificationsDropdown } from './NotificationsDropdown';
 import { Calendar, Search, Menu } from 'lucide-react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 
 interface NavbarProps {
   title?: string;
@@ -17,6 +17,14 @@ export const Navbar: React.FC<NavbarProps> = ({
 }) => {
   const { user } = useAuth();
   const location = useLocation();
+  const navigate = useNavigate();
+  const [globalSearch, setGlobalSearch] = useState('');
+
+  const handleGlobalSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    const q = globalSearch.trim();
+    navigate(q ? `/animals?search=${encodeURIComponent(q)}` : '/animals');
+  };
 
   // Determine Title, Subtitle, and Browser Tab Title based on path
   let currentTitle = title || 'PashuMitra Dashboard';
@@ -28,6 +36,10 @@ export const Navbar: React.FC<NavbarProps> = ({
     currentTitle = 'PashuMitra Dashboard';
     currentSubtitle = 'Welcome back to your farm control center';
     tabTitle = 'PashuMitra | Dashboard';
+  } else if (path === '/farms') {
+    currentTitle = 'Farm Locations';
+    currentSubtitle = 'Manage your registered dairy farm properties';
+    tabTitle = 'PashuMitra | Farms';
   } else if (path.startsWith('/animals')) {
     currentTitle = 'Livestock Inventory';
     currentSubtitle = 'Manage tags, breeds, and animal records';
@@ -60,6 +72,18 @@ export const Navbar: React.FC<NavbarProps> = ({
     currentTitle = 'Livestock Sales';
     currentSubtitle = 'Record commercial animal sale transactions';
     tabTitle = 'PashuMitra | Dashboard';
+  } else if (path === '/workforce') {
+    currentTitle = 'Workforce Management';
+    currentSubtitle = 'Manage farm staff records, positions, and responsibilities';
+    tabTitle = 'PashuMitra | Workforce';
+  } else if (path === '/monitoring') {
+    currentTitle = 'Farm Monitoring';
+    currentSubtitle = 'Timestamped and geo-tagged farm condition photographs';
+    tabTitle = 'PashuMitra | Farm Monitoring';
+  } else if (path === '/admin') {
+    currentTitle = 'Super Admin Control';
+    currentSubtitle = 'Platform users, roles, and farm-level permissions';
+    tabTitle = 'PashuMitra | Super Admin';
   } else if (path === '/reports') {
     currentTitle = 'Reports & Exports';
     currentSubtitle = 'Generate CSV/PDF summaries';
@@ -106,14 +130,16 @@ export const Navbar: React.FC<NavbarProps> = ({
       </div>
 
       {/* Center Search Bar */}
-      <div className="hidden lg:flex items-center flex-1 max-w-xs relative">
+      <form onSubmit={handleGlobalSearch} className="hidden lg:flex items-center flex-1 max-w-xs relative">
         <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
         <input
           type="text"
-          placeholder="Search tag number, breed..."
+          value={globalSearch}
+          onChange={(e) => setGlobalSearch(e.target.value)}
+          placeholder="Search tag number or name (Enter)..."
           className="w-full pl-9 pr-3 py-1.5 bg-[#F6F8F5] border border-[#DDE5DE] rounded-xl text-xs text-[#17201A] placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#15803D]/40"
         />
-      </div>
+      </form>
 
       <div className="flex items-center gap-3">
         {/* Date Display */}

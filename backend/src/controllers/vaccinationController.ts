@@ -2,17 +2,18 @@ import { Response, NextFunction } from 'express';
 import { prisma } from '../utils/prisma.js';
 import { vaccinationSchema } from '../validators/index.js';
 import { AuthRequest } from '../middleware/authMiddleware.js';
+import { parsePositiveInt } from '../utils/params.js';
+import { checkFarmAccess, getAnimalWhereForUser } from '../utils/accessControl.js';
 
 export const getAnimalVaccinations = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
-    const animalId = parseInt(String(req.params.animalId), 10);
-    const userId = req.user?.id;
-    const isFarmer = req.user?.role !== 'ADMIN';
+    const animalId = parsePositiveInt(req.params.animalId);
+    if (!animalId) return res.status(400).json({ success: false, message: 'Invalid animal ID' });
 
     const records = await prisma.vaccination.findMany({
       where: {
         animalId,
-        ...(isFarmer ? { animal: { farm: { userId } } } : {}),
+        animal: getAnimalWhereForUser(req.user),
       },
       orderBy: { vaccinationDate: 'desc' },
     });
@@ -25,16 +26,18 @@ export const getAnimalVaccinations = async (req: AuthRequest, res: Response, nex
 
 export const getAllVaccinations = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
-    const userId = req.user?.id;
-    const isFarmer = req.user?.role !== 'ADMIN';
     const { filter } = req.query;
+    const farmId = parsePositiveInt(req.query.farmId);
 
     const now = new Date();
     const nextMonth = new Date();
     nextMonth.setDate(now.getDate() + 30);
 
+    const animalFilter: any = { ...getAnimalWhereForUser(req.user) };
+    if (farmId) animalFilter.farmId = farmId;
+
     const whereClause: any = {
-      ...(isFarmer ? { animal: { farm: { userId } } } : {}),
+      animal: animalFilter,
     };
 
     if (filter === 'upcoming') {
@@ -46,7 +49,7 @@ export const getAllVaccinations = async (req: AuthRequest, res: Response, next: 
     const records = await prisma.vaccination.findMany({
       where: whereClause,
       include: {
-        animal: { select: { id: true, tagNumber: true, name: true, breed: true, species: true } },
+        animal: { select: { id: true, tagNumber: true, name: true, breed: true, species: true, farmId: true } },
       },
       orderBy: { nextDueDate: 'asc' },
     });
@@ -59,15 +62,16 @@ export const getAllVaccinations = async (req: AuthRequest, res: Response, next: 
 
 export const createVaccination = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
-    const animalIdParam = parseInt(String(req.params.animalId), 10);
+    const animalIdParam = parsePositiveInt(req.params.animalId);
     const validated = vaccinationSchema.parse({ ...req.body, animalId: animalIdParam || req.body.animalId });
-    const userId = req.user?.id;
-    const isFarmer = req.user?.role !== 'ADMIN';
 
     const animal = await prisma.animal.findFirst({
-      where: { id: validated.animalId, ...(isFarmer ? { farm: { userId } } : {}) },
+      where: { id: validated.animalId, ...getAnimalWhereForUser(req.user) },
     });
     if (!animal) return res.status(404).json({ success: false, message: 'Animal not found or unauthorized' });
+
+    const access = await checkFarmAccess(req.user, animal.farmId, 'WRITE');
+    if (!access.allowed) return res.status(access.status).json({ success: false, message: access.message });
 
     const record = await prisma.vaccination.create({
       data: {
@@ -91,14 +95,17 @@ export const createVaccination = async (req: AuthRequest, res: Response, next: N
 
 export const updateVaccination = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
-    const id = parseInt(String(req.params.id), 10);
-    const userId = req.user?.id;
-    const isFarmer = req.user?.role !== 'ADMIN';
+    const id = parsePositiveInt(req.params.id);
+    if (!id) return res.status(400).json({ success: false, message: 'Invalid vaccination ID' });
 
     const existing = await prisma.vaccination.findFirst({
-      where: { id, ...(isFarmer ? { animal: { farm: { userId } } } : {}) },
+      where: { id, animal: getAnimalWhereForUser(req.user) },
+      include: { animal: { select: { farmId: true } } },
     });
     if (!existing) return res.status(404).json({ success: false, message: 'Vaccination record not found' });
+
+    const access = await checkFarmAccess(req.user, existing.animal.farmId, 'WRITE');
+    if (!access.allowed) return res.status(access.status).json({ success: false, message: access.message });
 
     const validated = vaccinationSchema.parse(req.body);
     const updated = await prisma.vaccination.update({
@@ -123,14 +130,17 @@ export const updateVaccination = async (req: AuthRequest, res: Response, next: N
 
 export const deleteVaccination = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
-    const id = parseInt(String(req.params.id), 10);
-    const userId = req.user?.id;
-    const isFarmer = req.user?.role !== 'ADMIN';
+    const id = parsePositiveInt(req.params.id);
+    if (!id) return res.status(400).json({ success: false, message: 'Invalid vaccination ID' });
 
     const existing = await prisma.vaccination.findFirst({
-      where: { id, ...(isFarmer ? { animal: { farm: { userId } } } : {}) },
+      where: { id, animal: getAnimalWhereForUser(req.user) },
+      include: { animal: { select: { farmId: true } } },
     });
     if (!existing) return res.status(404).json({ success: false, message: 'Vaccination record not found' });
+
+    const access = await checkFarmAccess(req.user, existing.animal.farmId, 'WRITE');
+    if (!access.allowed) return res.status(access.status).json({ success: false, message: access.message });
 
     await prisma.vaccination.delete({ where: { id } });
     return res.json({ success: true, message: 'Vaccination record deleted' });

@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { breedingService } from '../services/breedingService';
 import { animalService } from '../services/animalService';
-import { BreedingRecord, Animal, BreedingMethod, PregnancyStatus } from '../types';
+import { farmService } from '../services/farmService';
+import { BreedingRecord, Animal, Farm, BreedingMethod, PregnancyStatus } from '../types';
 import { Modal } from '../components/Modal';
 import { formatDate } from '../utils/formatters';
 import { GitMerge, Plus, Edit3, Trash2, Baby, Calendar, CheckCircle2 } from 'lucide-react';
@@ -9,6 +10,8 @@ import { GitMerge, Plus, Edit3, Trash2, Baby, Calendar, CheckCircle2 } from 'luc
 export const Breeding: React.FC = () => {
   const [records, setRecords] = useState<BreedingRecord[]>([]);
   const [animals, setAnimals] = useState<Animal[]>([]);
+  const [farms, setFarms] = useState<Farm[]>([]);
+  const [farmFilter, setFarmFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [loading, setLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -29,11 +32,14 @@ export const Breeding: React.FC = () => {
   const fetchData = async () => {
     setLoading(true);
     try {
-      const [bRes, animRes] = await Promise.all([
-        breedingService.getAllBreeding(statusFilter),
-        animalService.getAnimals({ limit: 500 }),
+      const parsedFarm = farmFilter ? parseInt(farmFilter, 10) : undefined;
+      const [bRes, animRes, farmRes] = await Promise.all([
+        breedingService.getAllBreeding(statusFilter, parsedFarm),
+        animalService.getAnimals({ limit: 500, ...(parsedFarm ? { farmId: parsedFarm } : {}) }),
+        farmService.getFarms(),
       ]);
       if (bRes.success) setRecords(bRes.data);
+      if (farmRes.success) setFarms(farmRes.data);
       if (animRes.success) {
         const females = animRes.data.filter((a: Animal) => a.gender === 'FEMALE');
         setAnimals(females.length > 0 ? females : animRes.data);
@@ -48,7 +54,7 @@ export const Breeding: React.FC = () => {
 
   useEffect(() => {
     fetchData();
-  }, [statusFilter]);
+  }, [statusFilter, farmFilter]);
 
   const confirmedCount = records.filter((r) => r.pregnancyStatus === 'CONFIRMED').length;
 
@@ -117,13 +123,27 @@ export const Breeding: React.FC = () => {
           <h2 className="text-xl font-bold text-slate-800">Breeding & Pregnancy Management</h2>
           <p className="text-xs text-slate-500">Track artificial insemination, gestation status & expected delivery dates</p>
         </div>
-        <button
-          onClick={handleOpenAdd}
-          className="flex items-center justify-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs shadow-lg shadow-emerald-900/30 transition-all"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Record Insemination</span>
-        </button>
+        <div className="flex items-center gap-3">
+          <select
+            value={farmFilter}
+            onChange={(e) => setFarmFilter(e.target.value)}
+            className="px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700"
+          >
+            <option value="">All Farms</option>
+            {farms.map((f) => (
+              <option key={f.id} value={f.id}>
+                {f.name}
+              </option>
+            ))}
+          </select>
+          <button
+            onClick={handleOpenAdd}
+            className="flex items-center justify-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs shadow-lg shadow-emerald-900/30 transition-all"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Record Insemination</span>
+          </button>
+        </div>
       </div>
 
       {/* Filter Tabs */}

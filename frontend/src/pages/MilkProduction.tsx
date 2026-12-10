@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { milkService } from '../services/milkService';
 import { animalService } from '../services/animalService';
-import { MilkProduction as IMilkProduction, Animal } from '../types';
+import { farmService } from '../services/farmService';
+import { MilkProduction as IMilkProduction, Animal, Farm } from '../types';
 import { Modal } from '../components/Modal';
 import { formatDate } from '../utils/formatters';
 import { Milk, Plus, Edit3, Trash2, Sun, Moon, Calendar, Award } from 'lucide-react';
@@ -9,6 +10,8 @@ import { Milk, Plus, Edit3, Trash2, Sun, Moon, Calendar, Award } from 'lucide-re
 export const MilkProduction: React.FC = () => {
   const [records, setRecords] = useState<IMilkProduction[]>([]);
   const [animals, setAnimals] = useState<Animal[]>([]);
+  const [farms, setFarms] = useState<Farm[]>([]);
+  const [farmFilter, setFarmFilter] = useState('');
   const [loading, setLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingRecord, setEditingRecord] = useState<IMilkProduction | null>(null);
@@ -24,14 +27,17 @@ export const MilkProduction: React.FC = () => {
   });
 
   const fetchData = async () => {
+    setLoading(true);
     try {
-      const [mRes, animRes] = await Promise.all([
-        milkService.getAllMilk(),
-        animalService.getAnimals({ limit: 500 }),
+      const parsedFarm = farmFilter ? parseInt(farmFilter, 10) : undefined;
+      const [mRes, animRes, farmRes] = await Promise.all([
+        milkService.getAllMilk({ limit: 100, ...(parsedFarm ? { farmId: parsedFarm } : {}) }),
+        animalService.getAnimals({ limit: 500, ...(parsedFarm ? { farmId: parsedFarm } : {}) }),
+        farmService.getFarms(),
       ]);
       if (mRes.success) setRecords(mRes.data);
+      if (farmRes.success) setFarms(farmRes.data);
       if (animRes.success) {
-        // Filter female animals primarily
         const females = animRes.data.filter((a: Animal) => a.gender === 'FEMALE');
         setAnimals(females.length > 0 ? females : animRes.data);
         if (females.length > 0) setFormData((prev) => ({ ...prev, animalId: females[0].id }));
@@ -45,7 +51,7 @@ export const MilkProduction: React.FC = () => {
 
   useEffect(() => {
     fetchData();
-  }, []);
+  }, [farmFilter]);
 
   // Automatic calculation display
   const computedTotalLiters = (formData.morningLiters || 0) + (formData.eveningLiters || 0);
@@ -113,13 +119,27 @@ export const MilkProduction: React.FC = () => {
           <h2 className="text-xl font-bold text-slate-800">Milk Production Records</h2>
           <p className="text-xs text-slate-500">Record morning & evening milking sessions with auto-calculated total yield</p>
         </div>
-        <button
-          onClick={handleOpenAdd}
-          className="flex items-center justify-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs shadow-lg shadow-emerald-900/30 transition-all"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Record Milking Session</span>
-        </button>
+        <div className="flex items-center gap-3">
+          <select
+            value={farmFilter}
+            onChange={(e) => setFarmFilter(e.target.value)}
+            className="px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700"
+          >
+            <option value="">All Farms</option>
+            {farms.map((f) => (
+              <option key={f.id} value={f.id}>
+                {f.name}
+              </option>
+            ))}
+          </select>
+          <button
+            onClick={handleOpenAdd}
+            className="flex items-center justify-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs shadow-lg shadow-emerald-900/30 transition-all"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Record Milking Session</span>
+          </button>
+        </div>
       </div>
 
       {/* Stats Header */}

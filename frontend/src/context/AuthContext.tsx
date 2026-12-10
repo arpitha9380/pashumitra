@@ -50,6 +50,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const logout = () => {
+    authService.logout().catch(() => {});
     setToken(null);
     setUser(null);
     localStorage.removeItem('dairy_farm_token');

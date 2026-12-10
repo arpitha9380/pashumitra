@@ -2,15 +2,16 @@ import { Response, NextFunction } from 'express';
 import { prisma } from '../utils/prisma.js';
 import { healthSchema } from '../validators/index.js';
 import { AuthRequest } from '../middleware/authMiddleware.js';
+import { parsePositiveInt } from '../utils/params.js';
+import { checkFarmAccess, getAnimalWhereForUser } from '../utils/accessControl.js';
 
 export const getAnimalHealthRecords = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
-    const animalId = parseInt(String(req.params.animalId), 10);
-    const userId = req.user?.id;
-    const isFarmer = req.user?.role !== 'ADMIN';
+    const animalId = parsePositiveInt(req.params.animalId);
+    if (!animalId) return res.status(400).json({ success: false, message: 'Invalid animal ID' });
 
     const animal = await prisma.animal.findFirst({
-      where: { id: animalId, ...(isFarmer ? { farm: { userId } } : {}) },
+      where: { id: animalId, ...getAnimalWhereForUser(req.user) },
     });
     if (!animal) return res.status(404).json({ success: false, message: 'Animal not found' });
 
@@ -27,13 +28,14 @@ export const getAnimalHealthRecords = async (req: AuthRequest, res: Response, ne
 
 export const getAllHealthRecords = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
-    const userId = req.user?.id;
-    const isFarmer = req.user?.role !== 'ADMIN';
+    const farmId = parsePositiveInt(req.query.farmId);
+    const animalFilter: any = { ...getAnimalWhereForUser(req.user) };
+    if (farmId) animalFilter.farmId = farmId;
 
     const records = await prisma.healthRecord.findMany({
-      where: isFarmer ? { animal: { farm: { userId } } } : {},
+      where: { animal: animalFilter },
       include: {
-        animal: { select: { id: true, tagNumber: true, name: true, breed: true, species: true } },
+        animal: { select: { id: true, tagNumber: true, name: true, breed: true, species: true, farmId: true } },
       },
       orderBy: { recordDate: 'desc' },
       take: 200,
@@ -47,15 +49,16 @@ export const getAllHealthRecords = async (req: AuthRequest, res: Response, next:
 
 export const createHealthRecord = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
-    const animalIdParam = parseInt(String(req.params.animalId), 10);
+    const animalIdParam = parsePositiveInt(req.params.animalId);
     const validated = healthSchema.parse({ ...req.body, animalId: animalIdParam || req.body.animalId });
-    const userId = req.user?.id;
-    const isFarmer = req.user?.role !== 'ADMIN';
 
     const animal = await prisma.animal.findFirst({
-      where: { id: validated.animalId, ...(isFarmer ? { farm: { userId } } : {}) },
+      where: { id: validated.animalId, ...getAnimalWhereForUser(req.user) },
     });
     if (!animal) return res.status(404).json({ success: false, message: 'Animal not found or unauthorized' });
+
+    const access = await checkFarmAccess(req.user, animal.farmId, 'WRITE');
+    if (!access.allowed) return res.status(access.status).json({ success: false, message: access.message });
 
     const record = await prisma.healthRecord.create({
       data: {
@@ -82,14 +85,17 @@ export const createHealthRecord = async (req: AuthRequest, res: Response, next: 
 
 export const updateHealthRecord = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
-    const recordId = parseInt(String(req.params.id), 10);
-    const userId = req.user?.id;
-    const isFarmer = req.user?.role !== 'ADMIN';
+    const recordId = parsePositiveInt(req.params.id);
+    if (!recordId) return res.status(400).json({ success: false, message: 'Invalid record ID' });
 
     const existing = await prisma.healthRecord.findFirst({
-      where: { id: recordId, ...(isFarmer ? { animal: { farm: { userId } } } : {}) },
+      where: { id: recordId, animal: getAnimalWhereForUser(req.user) },
+      include: { animal: { select: { farmId: true } } },
     });
     if (!existing) return res.status(404).json({ success: false, message: 'Record not found' });
+
+    const access = await checkFarmAccess(req.user, existing.animal.farmId, 'WRITE');
+    if (!access.allowed) return res.status(access.status).json({ success: false, message: access.message });
 
     const validated = healthSchema.parse(req.body);
     const updated = await prisma.healthRecord.update({
@@ -117,14 +123,17 @@ export const updateHealthRecord = async (req: AuthRequest, res: Response, next: 
 
 export const deleteHealthRecord = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
-    const recordId = parseInt(String(req.params.id), 10);
-    const userId = req.user?.id;
-    const isFarmer = req.user?.role !== 'ADMIN';
+    const recordId = parsePositiveInt(req.params.id);
+    if (!recordId) return res.status(400).json({ success: false, message: 'Invalid record ID' });
 
     const existing = await prisma.healthRecord.findFirst({
-      where: { id: recordId, ...(isFarmer ? { animal: { farm: { userId } } } : {}) },
+      where: { id: recordId, animal: getAnimalWhereForUser(req.user) },
+      include: { animal: { select: { farmId: true } } },
     });
     if (!existing) return res.status(404).json({ success: false, message: 'Record not found' });
+
+    const access = await checkFarmAccess(req.user, existing.animal.farmId, 'WRITE');
+    if (!access.allowed) return res.status(access.status).json({ success: false, message: access.message });
 
     await prisma.healthRecord.delete({ where: { id: recordId } });
     return res.json({ success: true, message: 'Health record deleted' });

@@ -1,4 +1,5 @@
 import { prisma } from '../../utils/prisma.js';
+import { DEFAULT_MILK_PRICE_PER_LITER } from '../../utils/constants.js';
 
 export interface SimulationParams {
   farmId: number;
@@ -61,7 +62,7 @@ export const simulateFarmScenario = async (params: SimulationParams): Promise<Si
     }
   }
 
-  const baseMilkPrice = 40; // Default price if not provided dynamically
+  const baseMilkPrice = farm.milkPricePerLiter || DEFAULT_MILK_PRICE_PER_LITER;
   const currentRevenue = currentMilkLiters * baseMilkPrice;
   const currentExpenses = currentFeedExpenses + otherExpenses;
   const currentProfit = currentRevenue - currentExpenses;

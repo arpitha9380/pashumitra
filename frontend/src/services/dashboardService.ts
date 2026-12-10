@@ -1,28 +1,32 @@
 import api from './api';
 
 export const dashboardService = {
-  getSummary: async () => {
-    const response = await api.get('/dashboard/summary');
+  getSummary: async (farmId?: number) => {
+    const response = await api.get('/dashboard/summary', { params: farmId ? { farmId } : undefined });
     return response.data;
   },
-  getMilkChart: async () => {
-    const response = await api.get('/dashboard/milk-production');
+  getFarmComparison: async () => {
+    const response = await api.get('/dashboard/farm-comparison');
     return response.data;
   },
-  getExpensesChart: async () => {
-    const response = await api.get('/dashboard/expenses');
+  getMilkChart: async (farmId?: number) => {
+    const response = await api.get('/dashboard/milk-production', { params: farmId ? { farmId } : undefined });
     return response.data;
   },
-  getFeedChart: async () => {
-    const response = await api.get('/dashboard/feed-consumption');
+  getExpensesChart: async (farmId?: number) => {
+    const response = await api.get('/dashboard/expenses', { params: farmId ? { farmId } : undefined });
     return response.data;
   },
-  getTopAnimalsChart: async () => {
-    const response = await api.get('/dashboard/top-animals');
+  getFeedChart: async (farmId?: number) => {
+    const response = await api.get('/dashboard/feed-consumption', { params: farmId ? { farmId } : undefined });
     return response.data;
   },
-  getBreedsChart: async () => {
-    const response = await api.get('/dashboard/breeds');
+  getTopAnimalsChart: async (farmId?: number) => {
+    const response = await api.get('/dashboard/top-animals', { params: farmId ? { farmId } : undefined });
+    return response.data;
+  },
+  getBreedsChart: async (farmId?: number) => {
+    const response = await api.get('/dashboard/breeds', { params: farmId ? { farmId } : undefined });
     return response.data;
   },
 };

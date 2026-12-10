@@ -1,8 +1,8 @@
 import api from './api';
 
 export const breedingService = {
-  getAllBreeding: async (status?: string) => {
-    const response = await api.get('/breeding', { params: { status } });
+  getAllBreeding: async (status?: string, farmId?: number) => {
+    const response = await api.get('/breeding', { params: { status, ...(farmId ? { farmId } : {}) } });
     return response.data;
   },
   getAnimalBreeding: async (animalId: number) => {

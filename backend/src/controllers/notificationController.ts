@@ -1,11 +1,14 @@
 import { Response, NextFunction } from 'express';
 import { prisma } from '../utils/prisma.js';
 import { AuthRequest } from '../middleware/authMiddleware.js';
+import { syncUserNotifications } from '../services/notificationService.js';
 
 export const getNotifications = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
     const userId = req.user?.id;
     if (!userId) return res.status(401).json({ success: false, message: 'Unauthorized' });
+
+    await syncUserNotifications(userId, req.user?.role);
 
     const notifications = await prisma.notification.findMany({
       where: { userId },

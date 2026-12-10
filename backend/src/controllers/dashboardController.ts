@@ -1,14 +1,38 @@
 import { Response, NextFunction } from 'express';
 import { prisma } from '../utils/prisma.js';
 import { AuthRequest } from '../middleware/authMiddleware.js';
+import { DEFAULT_MILK_PRICE_PER_LITER } from '../utils/constants.js';
+import { parsePositiveInt } from '../utils/params.js';
+import { checkFarmAccess, getAnimalWhereForUser, getFarmWhereForUser } from '../utils/accessControl.js';
+
+const resolveScopedFilters = async (req: AuthRequest) => {
+  const farmId = parsePositiveInt(req.query.farmId);
+  if (farmId) {
+    const access = await checkFarmAccess(req.user, farmId, 'READ');
+    if (!access.allowed) {
+      return { errorStatus: access.status, errorMessage: access.message };
+    }
+    return {
+      farmFilter: { id: farmId },
+      animalFilter: { farmId },
+      farmIdFilter: { farmId },
+    };
+  }
+  const baseFarmFilter = getFarmWhereForUser(req.user);
+  return {
+    farmFilter: baseFarmFilter,
+    animalFilter: getAnimalWhereForUser(req.user),
+    farmIdFilter: { farm: baseFarmFilter },
+  };
+};
 
 export const getDashboardSummary = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
-    const userId = req.user?.id;
-    const isFarmer = req.user?.role !== 'ADMIN';
-
-    const farmFilter = isFarmer ? { userId } : {};
-    const animalFilter = isFarmer ? { farm: { userId } } : {};
+    const scoped = await resolveScopedFilters(req);
+    if ('errorStatus' in scoped) {
+      return res.status(scoped.errorStatus!).json({ success: false, message: scoped.errorMessage });
+    }
+    const { farmFilter, animalFilter, farmIdFilter } = scoped;
 
     const now = new Date();
     const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -32,6 +56,9 @@ export const getDashboardSummary = async (req: AuthRequest, res: Response, next:
       vaccinationsOverdue,
       healthRiskCount,
       recentHealthIssues,
+      activeWorkforceCount,
+      monitoringPhotosCount,
+      farmsForPrice,
     ] = await Promise.all([
       prisma.farm.count({ where: farmFilter }),
       prisma.animal.count({ where: animalFilter }),
@@ -52,7 +79,7 @@ export const getDashboardSummary = async (req: AuthRequest, res: Response, next:
         _sum: { cost: true },
       }),
       prisma.expense.aggregate({
-        where: { farm: farmFilter, expenseDate: { gte: firstDayOfMonth } },
+        where: { ...farmIdFilter, expenseDate: { gte: firstDayOfMonth } },
         _sum: { amount: true },
       }),
       prisma.animalSale.aggregate({
@@ -74,12 +101,28 @@ export const getDashboardSummary = async (req: AuthRequest, res: Response, next:
         orderBy: { recordDate: 'desc' },
         take: 5,
       }),
+      prisma.workforceMember.count({
+        where: { ...farmIdFilter, status: 'ACTIVE' },
+      }),
+      prisma.farmMonitoringPhoto.count({
+        where: farmIdFilter,
+      }),
+      prisma.farm.findMany({
+        where: farmFilter,
+        select: { milkPricePerLiter: true },
+      }),
     ]);
+
+    const avgMilkPrice =
+      farmsForPrice.length > 0
+        ? farmsForPrice.reduce((sum, f) => sum + (f.milkPricePerLiter || DEFAULT_MILK_PRICE_PER_LITER), 0) /
+          farmsForPrice.length
+        : DEFAULT_MILK_PRICE_PER_LITER;
 
     const milkTodayLiters = milkToday._sum.totalLiters || 0;
     const milkThisMonthLiters = milkThisMonth._sum.totalLiters || 0;
     const totalExpensesMonth = (monthlyExpenses._sum.amount || 0) + (monthlyFeedCost._sum.cost || 0);
-    const estimatedMilkRevenue = milkThisMonthLiters * 55; // ₹55 / Liter average price
+    const estimatedMilkRevenue = milkThisMonthLiters * avgMilkPrice;
     const salesRevenueMonth = monthlySales._sum.salePrice || 0;
     const totalRevenueMonth = estimatedMilkRevenue + salesRevenueMonth;
     const estimatedProfitMonth = totalRevenueMonth - totalExpensesMonth;
@@ -105,6 +148,8 @@ export const getDashboardSummary = async (req: AuthRequest, res: Response, next:
         vaccinationsOverdue,
         healthRiskCount,
         recentHealthIssues,
+        activeWorkforceCount,
+        monitoringPhotosCount,
       },
     });
   } catch (error) {
@@ -112,13 +157,107 @@ export const getDashboardSummary = async (req: AuthRequest, res: Response, next:
   }
 };
 
+export const getFarmComparison = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    const farms = await prisma.farm.findMany({
+      where: getFarmWhereForUser(req.user),
+      select: {
+        id: true,
+        name: true,
+        district: true,
+        state: true,
+        milkPricePerLiter: true,
+      },
+      orderBy: { id: 'asc' },
+    });
+
+    const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+    const now = new Date();
+
+    const comparisons = await Promise.all(
+      farms.map(async (farm) => {
+        const [
+          activeAnimals,
+          milk30,
+          feed30,
+          exp30,
+          sales30,
+          activeStaff,
+          overdueVaccines,
+          recentHealth,
+          totalPhotos,
+        ] = await Promise.all([
+          prisma.animal.count({ where: { farmId: farm.id, status: 'ACTIVE' } }),
+          prisma.milkProduction.aggregate({
+            where: { animal: { farmId: farm.id }, productionDate: { gte: thirtyDaysAgo } },
+            _sum: { totalLiters: true },
+          }),
+          prisma.feedRecord.aggregate({
+            where: { animal: { farmId: farm.id }, feedDate: { gte: thirtyDaysAgo } },
+            _sum: { cost: true, quantityKg: true },
+          }),
+          prisma.expense.aggregate({
+            where: { farmId: farm.id, expenseDate: { gte: thirtyDaysAgo } },
+            _sum: { amount: true },
+          }),
+          prisma.animalSale.aggregate({
+            where: { animal: { farmId: farm.id }, saleDate: { gte: thirtyDaysAgo } },
+            _sum: { salePrice: true },
+          }),
+          prisma.workforceMember.count({ where: { farmId: farm.id, status: 'ACTIVE' } }),
+          prisma.vaccination.count({ where: { animal: { farmId: farm.id, status: 'ACTIVE' }, nextDueDate: { lt: now } } }),
+          prisma.healthRecord.count({ where: { animal: { farmId: farm.id, status: 'ACTIVE' }, recordDate: { gte: sevenDaysAgo } } }),
+          prisma.farmMonitoringPhoto.count({ where: { farmId: farm.id } }),
+        ]);
+
+        const milkLiters = milk30._sum.totalLiters || 0;
+        const feedCost = feed30._sum.cost || 0;
+        const otherExpenses = exp30._sum.amount || 0;
+        const totalExpenses = feedCost + otherExpenses;
+        const milkPrice = farm.milkPricePerLiter || DEFAULT_MILK_PRICE_PER_LITER;
+        const revenue = milkLiters * milkPrice + (sales30._sum.salePrice || 0);
+        const profit = revenue - totalExpenses;
+
+        return {
+          farmId: farm.id,
+          farmName: farm.name,
+          district: farm.district,
+          state: farm.state,
+          activeAnimals,
+          milk30DaysLiters: parseFloat(milkLiters.toFixed(1)),
+          avgDailyMilkPerAnimal: activeAnimals > 0 ? parseFloat((milkLiters / 30 / activeAnimals).toFixed(2)) : 0,
+          feedCost30Days: parseFloat(feedCost.toFixed(2)),
+          totalExpenses30Days: parseFloat(totalExpenses.toFixed(2)),
+          revenue30Days: parseFloat(revenue.toFixed(2)),
+          estimatedProfit30Days: parseFloat(profit.toFixed(2)),
+          activeStaff,
+          overdueVaccines,
+          recentHealthIssues: recentHealth,
+          totalPhotos,
+        };
+      })
+    );
+
+    return res.json({ success: true, data: comparisons });
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const getMilkProductionChart = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
-    const userId = req.user?.id;
-    const isFarmer = req.user?.role !== 'ADMIN';
+    const scoped = await resolveScopedFilters(req);
+    if ('errorStatus' in scoped) {
+      return res.status(scoped.errorStatus!).json({ success: false, message: scoped.errorMessage });
+    }
 
+    const fortyFiveDaysAgo = new Date(Date.now() - 45 * 24 * 60 * 60 * 1000);
     const milkRecords = await prisma.milkProduction.findMany({
-      where: isFarmer ? { animal: { farm: { userId } } } : {},
+      where: {
+        animal: scoped.animalFilter,
+        productionDate: { gte: fortyFiveDaysAgo },
+      },
       orderBy: { productionDate: 'asc' },
     });
 
@@ -143,12 +282,14 @@ export const getMilkProductionChart = async (req: AuthRequest, res: Response, ne
 
 export const getExpensesChart = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
-    const userId = req.user?.id;
-    const isFarmer = req.user?.role !== 'ADMIN';
+    const scoped = await resolveScopedFilters(req);
+    if ('errorStatus' in scoped) {
+      return res.status(scoped.errorStatus!).json({ success: false, message: scoped.errorMessage });
+    }
 
     const expenses = await prisma.expense.groupBy({
       by: ['category'],
-      where: isFarmer ? { farm: { userId } } : {},
+      where: scoped.farmIdFilter,
       _sum: { amount: true },
     });
 
@@ -165,12 +306,14 @@ export const getExpensesChart = async (req: AuthRequest, res: Response, next: Ne
 
 export const getFeedConsumptionChart = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
-    const userId = req.user?.id;
-    const isFarmer = req.user?.role !== 'ADMIN';
+    const scoped = await resolveScopedFilters(req);
+    if ('errorStatus' in scoped) {
+      return res.status(scoped.errorStatus!).json({ success: false, message: scoped.errorMessage });
+    }
 
     const feedRecords = await prisma.feedRecord.groupBy({
       by: ['feedType'],
-      where: isFarmer ? { animal: { farm: { userId } } } : {},
+      where: { animal: scoped.animalFilter },
       _sum: { quantityKg: true, cost: true },
     });
 
@@ -188,12 +331,14 @@ export const getFeedConsumptionChart = async (req: AuthRequest, res: Response, n
 
 export const getTopAnimalsChart = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
-    const userId = req.user?.id;
-    const isFarmer = req.user?.role !== 'ADMIN';
+    const scoped = await resolveScopedFilters(req);
+    if ('errorStatus' in scoped) {
+      return res.status(scoped.errorStatus!).json({ success: false, message: scoped.errorMessage });
+    }
 
     const topMilk = await prisma.milkProduction.groupBy({
       by: ['animalId'],
-      where: isFarmer ? { animal: { farm: { userId } } } : {},
+      where: { animal: scoped.animalFilter },
       _sum: { totalLiters: true },
       orderBy: { _sum: { totalLiters: 'desc' } },
       take: 10,
@@ -225,12 +370,14 @@ export const getTopAnimalsChart = async (req: AuthRequest, res: Response, next: 
 
 export const getAnimalBreedsChart = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
-    const userId = req.user?.id;
-    const isFarmer = req.user?.role !== 'ADMIN';
+    const scoped = await resolveScopedFilters(req);
+    if ('errorStatus' in scoped) {
+      return res.status(scoped.errorStatus!).json({ success: false, message: scoped.errorMessage });
+    }
 
     const breeds = await prisma.animal.groupBy({
       by: ['breed'],
-      where: isFarmer ? { farm: { userId } } : {},
+      where: scoped.animalFilter,
       _count: { id: true },
     });
 

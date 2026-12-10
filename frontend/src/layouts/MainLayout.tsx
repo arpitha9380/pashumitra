@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Outlet } from 'react-router-dom';
 import { Sidebar } from '../components/Sidebar';
 import { Navbar } from '../components/Navbar';
+import { AICopilotChat } from '../components/AICopilotChat';
 
 export const MainLayout: React.FC = () => {
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
@@ -18,6 +19,7 @@ export const MainLayout: React.FC = () => {
           <Outlet />
         </main>
       </div>
+      <AICopilotChat />
     </div>
   );
 };

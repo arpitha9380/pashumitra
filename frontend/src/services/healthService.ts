@@ -1,8 +1,8 @@
 import api from './api';
 
 export const healthService = {
-  getAllHealthRecords: async () => {
-    const response = await api.get('/health');
+  getAllHealthRecords: async (farmId?: number) => {
+    const response = await api.get('/health', { params: farmId ? { farmId } : undefined });
     return response.data;
   },
   getAnimalHealthRecords: async (animalId: number) => {

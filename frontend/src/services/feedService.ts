@@ -1,8 +1,8 @@
 import api from './api';
 
 export const feedService = {
-  getAllFeed: async () => {
-    const response = await api.get('/feed');
+  getAllFeed: async (params?: Record<string, any>) => {
+    const response = await api.get('/feed', { params });
     return response.data;
   },
   getAnimalFeed: async (animalId: number) => {

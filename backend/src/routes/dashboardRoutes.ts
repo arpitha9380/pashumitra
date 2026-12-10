@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import {
   getDashboardSummary,
+  getFarmComparison,
   getMilkProductionChart,
   getExpensesChart,
   getFeedConsumptionChart,
@@ -13,6 +14,7 @@ const router = Router();
 router.use(authenticateJwt);
 
 router.get('/summary', getDashboardSummary);
+router.get('/farm-comparison', getFarmComparison);
 router.get('/milk-production', getMilkProductionChart);
 router.get('/expenses', getExpensesChart);
 router.get('/feed-consumption', getFeedConsumptionChart);

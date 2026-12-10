@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { salesService } from '../services/salesService';
 import { animalService } from '../services/animalService';
-import { AnimalSale, Animal } from '../types';
+import { farmService } from '../services/farmService';
+import { AnimalSale, Animal, Farm } from '../types';
 import { Modal } from '../components/Modal';
 import { formatDate, formatCurrency } from '../utils/formatters';
 import { ShoppingCart, Plus, DollarSign, UserCheck, Tag } from 'lucide-react';
@@ -9,6 +10,8 @@ import { ShoppingCart, Plus, DollarSign, UserCheck, Tag } from 'lucide-react';
 export const Sales: React.FC = () => {
   const [sales, setSales] = useState<AnimalSale[]>([]);
   const [animals, setAnimals] = useState<Animal[]>([]);
+  const [farms, setFarms] = useState<Farm[]>([]);
+  const [farmFilter, setFarmFilter] = useState('');
   const [loading, setLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
 
@@ -22,12 +25,16 @@ export const Sales: React.FC = () => {
   });
 
   const fetchData = async () => {
+    setLoading(true);
     try {
-      const [sRes, animRes] = await Promise.all([
-        salesService.getSales(),
-        animalService.getAnimals({ status: 'ACTIVE', limit: 500 }),
+      const parsedFarm = farmFilter ? parseInt(farmFilter, 10) : undefined;
+      const [sRes, animRes, farmRes] = await Promise.all([
+        salesService.getSales(parsedFarm),
+        animalService.getAnimals({ status: 'ACTIVE', limit: 500, ...(parsedFarm ? { farmId: parsedFarm } : {}) }),
+        farmService.getFarms(),
       ]);
       if (sRes.success) setSales(sRes.data);
+      if (farmRes.success) setFarms(farmRes.data);
       if (animRes.success) {
         setAnimals(animRes.data);
         if (animRes.data.length > 0) setFormData((prev) => ({ ...prev, animalId: animRes.data[0].id }));
@@ -41,7 +48,7 @@ export const Sales: React.FC = () => {
 
   useEffect(() => {
     fetchData();
-  }, []);
+  }, [farmFilter]);
 
   const totalRevenue = sales.reduce((sum, s) => sum + s.salePrice, 0);
 
@@ -79,13 +86,27 @@ export const Sales: React.FC = () => {
           <h2 className="text-xl font-bold text-slate-800">Commercial Animal Sales</h2>
           <p className="text-xs text-slate-500">Record animal sales, buyer details & automatically update animal status to SOLD</p>
         </div>
-        <button
-          onClick={handleOpenAdd}
-          className="flex items-center justify-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs shadow-lg shadow-emerald-900/30 transition-all"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Record Animal Sale</span>
-        </button>
+        <div className="flex items-center gap-3">
+          <select
+            value={farmFilter}
+            onChange={(e) => setFarmFilter(e.target.value)}
+            className="px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700"
+          >
+            <option value="">All Farms</option>
+            {farms.map((f) => (
+              <option key={f.id} value={f.id}>
+                {f.name}
+              </option>
+            ))}
+          </select>
+          <button
+            onClick={handleOpenAdd}
+            className="flex items-center justify-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs shadow-lg shadow-emerald-900/30 transition-all"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Record Animal Sale</span>
+          </button>
+        </div>
       </div>
 
       {/* Revenue Card */}

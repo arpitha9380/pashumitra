@@ -1,5 +1,8 @@
 import { prisma } from '../../utils/prisma.js';
 import { detectAnomalies } from '../health/anomalyDetection.js';
+import { estimateAnimalHealthRisk } from '../health/healthRisk.js';
+import { predictAnimalMilkYield } from '../forecasting/milkForecast.js';
+import { generateRecommendations } from '../recommendations/recommendationEngine.js';
 
 export const getFarmSummary = async (farmId: number) => {
   const farm = await prisma.farm.findUnique({ where: { id: farmId }, include: { animals: true } });
@@ -110,4 +113,56 @@ export const getFeedConsumption = async (farmId: number) => {
 
   if (count === 0) return "No feed consumption logs recorded recently.";
   return `The total daily feed consumption across ${count} active animals is approximately ${Math.round(totalKg)} kg.`;
+};
+
+export const getHealthRisks = async (farmId: number) => {
+  const animals = await prisma.animal.findMany({
+    where: { farmId, status: 'ACTIVE' },
+    select: { id: true },
+    take: 30,
+  });
+
+  const risks = await Promise.all(animals.map((a) => estimateAnimalHealthRisk(a.id)));
+  const elevated = risks
+    .filter((r): r is NonNullable<typeof r> => r !== null && r.riskLevel !== 'LOW')
+    .sort((a, b) => b.score - a.score);
+
+  if (elevated.length === 0) {
+    return "All active animals on this farm currently show LOW health risk.";
+  }
+
+  return `Animals with elevated health risk:\n` + elevated
+    .slice(0, 5)
+    .map((r) => `${r.tagNumber} (${r.name}): ${r.riskLevel} risk (score ${r.score}/100) — ${r.contributingFactors.join(', ')}`)
+    .join('\n');
+};
+
+export const getMilkForecast = async (farmId: number) => {
+  const animals = await prisma.animal.findMany({
+    where: { farmId, status: 'ACTIVE', gender: 'FEMALE' },
+    select: { id: true },
+    take: 25,
+  });
+
+  const forecasts = (await Promise.all(animals.map((a) => predictAnimalMilkYield(a.id))))
+    .filter((f): f is NonNullable<typeof f> => f !== null);
+
+  if (forecasts.length === 0) {
+    return "Insufficient milk production history (minimum 5 records per female animal) to generate a forecast.";
+  }
+
+  const total7DayDaily = forecasts.reduce((sum, f) => sum + f.forecast7Days, 0);
+  const total30DayDaily = forecasts.reduce((sum, f) => sum + f.forecast30Days, 0);
+  return `Milk forecast across ${forecasts.length} milking animals: ~${total7DayDaily.toFixed(1)} L/day over the next 7 days and ~${total30DayDaily.toFixed(1)} L/day over the next 30 days.`;
+};
+
+export const getRecommendationsSummary = async (farmId: number) => {
+  const recs = await generateRecommendations(farmId);
+  if (recs.length === 0) {
+    return "There are no active AI recommendations or alerts for this farm right now.";
+  }
+  return `Active AI recommendations (${recs.length}):\n` + recs
+    .slice(0, 5)
+    .map((r) => `[${r.priority}] ${r.title}: ${r.recommendedAction}`)
+    .join('\n');
 };

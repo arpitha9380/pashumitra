@@ -2,16 +2,19 @@ import { Response, NextFunction } from 'express';
 import { prisma } from '../utils/prisma.js';
 import { saleSchema } from '../validators/index.js';
 import { AuthRequest } from '../middleware/authMiddleware.js';
+import { parsePositiveInt } from '../utils/params.js';
+import { checkFarmAccess, getAnimalWhereForUser } from '../utils/accessControl.js';
 
 export const getSales = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
-    const userId = req.user?.id;
-    const isFarmer = req.user?.role !== 'ADMIN';
+    const farmId = parsePositiveInt(req.query.farmId);
+    const animalFilter: any = { ...getAnimalWhereForUser(req.user) };
+    if (farmId) animalFilter.farmId = farmId;
 
     const sales = await prisma.animalSale.findMany({
-      where: isFarmer ? { animal: { farm: { userId } } } : {},
+      where: { animal: animalFilter },
       include: {
-        animal: { select: { id: true, tagNumber: true, name: true, breed: true, species: true } },
+        animal: { select: { id: true, tagNumber: true, name: true, breed: true, species: true, farmId: true } },
       },
       orderBy: { saleDate: 'desc' },
     });
@@ -25,19 +28,21 @@ export const getSales = async (req: AuthRequest, res: Response, next: NextFuncti
 export const createSale = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
     const validated = saleSchema.parse(req.body);
-    const userId = req.user?.id;
-    const isFarmer = req.user?.role !== 'ADMIN';
 
     const animal = await prisma.animal.findFirst({
-      where: { id: validated.animalId, ...(isFarmer ? { farm: { userId } } : {}) },
+      where: { id: validated.animalId, ...getAnimalWhereForUser(req.user) },
     });
     if (!animal) return res.status(404).json({ success: false, message: 'Animal not found or unauthorized' });
+
+    const access = await checkFarmAccess(req.user, animal.farmId, 'WRITE');
+    if (!access.allowed) {
+      return res.status(access.status).json({ success: false, message: access.message });
+    }
 
     if (animal.status === 'SOLD') {
       return res.status(400).json({ success: false, message: 'Animal has already been sold' });
     }
 
-    // Database transaction: Create Sale & update animal status to SOLD
     const [sale] = await prisma.$transaction([
       prisma.animalSale.create({
         data: {

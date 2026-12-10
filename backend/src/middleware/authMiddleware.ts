@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import { Role } from '../utils/enums.js';
+import { isSuperAdmin, isFarmOwnerOrMultiManager } from '../utils/accessControl.js';
 
 export interface AuthRequest extends Request {
   user?: {
@@ -42,9 +43,18 @@ export const authenticateJwt = (req: AuthRequest, res: Response, next: NextFunct
   }
 };
 
-export const requireAdmin = (req: AuthRequest, res: Response, next: NextFunction) => {
-  if (!req.user || req.user.role !== Role.ADMIN) {
-    return res.status(403).json({ success: false, message: 'Access denied: Admin privileges required' });
+export const requireSuperAdmin = (req: AuthRequest, res: Response, next: NextFunction) => {
+  if (!req.user || !isSuperAdmin(req.user.role)) {
+    return res.status(403).json({ success: false, message: 'Access denied: Super Admin privileges required' });
+  }
+  next();
+};
+
+export const requireAdmin = requireSuperAdmin;
+
+export const requireOwnerOrAbove = (req: AuthRequest, res: Response, next: NextFunction) => {
+  if (!req.user || !isFarmOwnerOrMultiManager(req.user.role)) {
+    return res.status(403).json({ success: false, message: 'Access denied: Farm Owner or Multi-Farm Manager privileges required' });
   }
   next();
 };

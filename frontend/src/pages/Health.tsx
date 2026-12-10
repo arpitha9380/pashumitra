@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { healthService } from '../services/healthService';
 import { animalService } from '../services/animalService';
-import { HealthRecord, Animal } from '../types';
+import { farmService } from '../services/farmService';
+import { HealthRecord, Animal, Farm } from '../types';
 import { Modal } from '../components/Modal';
 import { formatDate } from '../utils/formatters';
 import { HeartPulse, Plus, Edit3, Trash2, Search, UserCheck } from 'lucide-react';
@@ -9,6 +10,8 @@ import { HeartPulse, Plus, Edit3, Trash2, Search, UserCheck } from 'lucide-react
 export const Health: React.FC = () => {
   const [records, setRecords] = useState<HealthRecord[]>([]);
   const [animals, setAnimals] = useState<Animal[]>([]);
+  const [farms, setFarms] = useState<Farm[]>([]);
+  const [farmFilter, setFarmFilter] = useState('');
   const [loading, setLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingRecord, setEditingRecord] = useState<HealthRecord | null>(null);
@@ -26,12 +29,16 @@ export const Health: React.FC = () => {
   });
 
   const fetchData = async () => {
+    setLoading(true);
     try {
-      const [recRes, animRes] = await Promise.all([
-        healthService.getAllHealthRecords(),
-        animalService.getAnimals({ limit: 500 }),
+      const parsedFarm = farmFilter ? parseInt(farmFilter, 10) : undefined;
+      const [recRes, animRes, farmRes] = await Promise.all([
+        healthService.getAllHealthRecords(parsedFarm),
+        animalService.getAnimals({ limit: 500, ...(parsedFarm ? { farmId: parsedFarm } : {}) }),
+        farmService.getFarms(),
       ]);
       if (recRes.success) setRecords(recRes.data);
+      if (farmRes.success) setFarms(farmRes.data);
       if (animRes.success) {
         setAnimals(animRes.data);
         if (animRes.data.length > 0) setFormData((prev) => ({ ...prev, animalId: animRes.data[0].id }));
@@ -45,7 +52,7 @@ export const Health: React.FC = () => {
 
   useEffect(() => {
     fetchData();
-  }, []);
+  }, [farmFilter]);
 
   const handleOpenAdd = () => {
     setEditingRecord(null);
@@ -112,13 +119,27 @@ export const Health: React.FC = () => {
           <h2 className="text-xl font-bold text-slate-800">Veterinary & Health Records</h2>
           <p className="text-xs text-slate-500">Track cattle illnesses, diagnosis, medicine & veterinary care</p>
         </div>
-        <button
-          onClick={handleOpenAdd}
-          className="flex items-center justify-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs shadow-lg shadow-emerald-900/30 transition-all"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Add Health Record</span>
-        </button>
+        <div className="flex items-center gap-3">
+          <select
+            value={farmFilter}
+            onChange={(e) => setFarmFilter(e.target.value)}
+            className="px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700"
+          >
+            <option value="">All Farms</option>
+            {farms.map((f) => (
+              <option key={f.id} value={f.id}>
+                {f.name}
+              </option>
+            ))}
+          </select>
+          <button
+            onClick={handleOpenAdd}
+            className="flex items-center justify-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs shadow-lg shadow-emerald-900/30 transition-all"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Add Health Record</span>
+          </button>
+        </div>
       </div>
 
       {loading ? (

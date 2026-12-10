@@ -22,7 +22,7 @@ async function main() {
             email: 'farmer@example.com',
             passwordHash: farmerPasswordHash,
             phone: '+91 98765 43210',
-            role: client_1.Role.FARMER,
+            role: 'FARMER',
         },
     });
     const demoAdmin = await prisma.user.upsert({
@@ -33,7 +33,7 @@ async function main() {
             email: 'admin@example.com',
             passwordHash: adminPasswordHash,
             phone: '+91 91234 56789',
-            role: client_1.Role.ADMIN,
+            role: 'ADMIN',
         },
     });
     console.log(`Created Users: ${demoFarmer.email}, ${demoAdmin.email}`);

@@ -8,37 +8,44 @@ generator client {
 }
 
 model User {
-  id            Int            @id @default(autoincrement())
-  name          String
-  email         String         @unique
-  passwordHash  String
-  phone         String?
-  role          String         @default("FARMER")
-  farms         Farm[]
-  notifications Notification[]
-  aiConversations AIConversation[]
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
+  id               Int                   @id @default(autoincrement())
+  name             String
+  email            String                @unique
+  passwordHash     String
+  phone            String?
+  role             String                @default("FARMER")
+  isActive         Boolean               @default(true)
+  farms            Farm[]
+  farmAssignments  FarmAssignment[]
+  monitoringPhotos FarmMonitoringPhoto[]
+  notifications    Notification[]
+  aiConversations  AIConversation[]
+  createdAt        DateTime              @default(now())
+  updatedAt        DateTime              @updatedAt
 }
 
 model Farm {
-  id            Int            @id @default(autoincrement())
-  userId        Int
-  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  name          String
-  location      String
-  district      String
-  state         String
-  pincode       String
-  totalArea     Float
-  animals       Animal[]
-  expenses      Expense[]
-  notifications Notification[]
+  id                Int                   @id @default(autoincrement())
+  userId            Int
+  user              User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name              String
+  location          String
+  district          String
+  state             String
+  pincode           String
+  totalArea         Float
+  milkPricePerLiter Float                 @default(50)
+  animals           Animal[]
+  expenses          Expense[]
+  assignments       FarmAssignment[]
+  workforce         WorkforceMember[]
+  monitoringPhotos  FarmMonitoringPhoto[]
+  notifications     Notification[]
   aiRecommendations AIRecommendation[]
   aiAnomalies       AIAnomaly[]
   aiBriefings       AIBriefing[]
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
+  createdAt         DateTime              @default(now())
+  updatedAt         DateTime              @updatedAt
 
   @@index([userId])
 }
@@ -283,4 +290,65 @@ model AIBriefing {
 
   @@index([farmId])
   @@index([date])
+}
+
+model FarmAssignment {
+  id             Int      @id @default(autoincrement())
+  userId         Int
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  farmId         Int
+  farm           Farm     @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  role           String   @default("FARM_MANAGER") // OWNER, MULTI_FARM_MANAGER, FARM_MANAGER, SUPERVISOR
+  canEditRecords Boolean  @default(true)
+  canManageStaff Boolean  @default(true)
+  assignedAt     DateTime @default(now())
+
+  @@unique([userId, farmId])
+  @@index([userId])
+  @@index([farmId])
+}
+
+model WorkforceMember {
+  id               Int      @id @default(autoincrement())
+  farmId           Int
+  farm             Farm     @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  staffCode        String
+  name             String
+  phone            String
+  email            String?
+  position         String   // MILKING, ANIMAL_CARE, FEEDING, HYGIENE, VET_ASSISTANT, MAINTENANCE, SUPERVISOR_STAFF, OTHER
+  responsibilities String
+  joiningDate      DateTime
+  status           String   @default("ACTIVE") // ACTIVE, INACTIVE, ON_LEAVE
+  notes            String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@unique([farmId, staffCode])
+  @@index([farmId])
+  @@index([status])
+  @@index([position])
+}
+
+model FarmMonitoringPhoto {
+  id             Int      @id @default(autoincrement())
+  farmId         Int
+  farm           Farm     @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  uploadedById   Int
+  uploadedBy     User     @relation(fields: [uploadedById], references: [id], onDelete: Cascade)
+  category       String   // HYGIENE, CLEANING, MAINTENANCE, ANIMAL_AREA, FEED_STORAGE, WATER_FACILITY
+  title          String
+  notes          String?
+  imageUrl       String
+  latitude       Float?
+  longitude      Float?
+  accuracyMeters Float?
+  locationLabel  String?
+  capturedAt     DateTime @default(now())
+  createdAt      DateTime @default(now())
+
+  @@index([farmId])
+  @@index([uploadedById])
+  @@index([category])
+  @@index([capturedAt])
 }

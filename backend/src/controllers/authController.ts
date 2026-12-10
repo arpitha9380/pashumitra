@@ -21,11 +21,19 @@ const generateRefreshToken = (user: { id: number; email: string; role: string; n
   );
 };
 
+const getRefreshCookieOptions = () => {
+  const isProd = process.env.NODE_ENV === 'production';
+  return {
+    httpOnly: true,
+    secure: isProd,
+    sameSite: (isProd ? 'none' : 'lax') as 'none' | 'lax',
+    path: '/',
+  };
+};
+
 const setRefreshTokenCookie = (res: Response, refreshToken: string) => {
   res.cookie('dairy_farm_refresh', refreshToken, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
+    ...getRefreshCookieOptions(),
     maxAge: 7 * 24 * 60 * 60 * 1000,
   });
 };
@@ -45,7 +53,7 @@ export const register = async (req: Request, res: Response, next: NextFunction) 
         email: validated.email,
         passwordHash,
         phone: validated.phone || null,
-        role: validated.role || 'FARMER',
+        role: 'FARMER',
       },
     });
 
@@ -76,6 +84,9 @@ export const login = async (req: Request, res: Response, next: NextFunction) => 
     const user = await prisma.user.findUnique({ where: { email: validated.email } });
     if (!user) {
       return res.status(401).json({ success: false, message: 'Invalid email or password' });
+    }
+    if (!user.isActive) {
+      return res.status(403).json({ success: false, message: 'Account is deactivated. Contact your Super Admin.' });
     }
 
     const isMatch = await bcrypt.compare(validated.password, user.passwordHash);
@@ -113,8 +124,8 @@ export const refresh = async (req: Request, res: Response, next: NextFunction) =
 
     const decoded = jwt.verify(token, getRefreshSecret()) as { id: number; email: string; role: string; name: string };
     const user = await prisma.user.findUnique({ where: { id: decoded.id } });
-    if (!user) {
-      return res.status(401).json({ success: false, message: 'User no longer exists' });
+    if (!user || !user.isActive) {
+      return res.status(401).json({ success: false, message: 'User account unavailable' });
     }
 
     const payload = { id: user.id, name: user.name, email: user.email, role: user.role };
@@ -135,11 +146,7 @@ export const refresh = async (req: Request, res: Response, next: NextFunction) =
 };
 
 export const logout = async (req: Request, res: Response, next: NextFunction) => {
-  res.clearCookie('dairy_farm_refresh', {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
-  });
+  res.clearCookie('dairy_farm_refresh', getRefreshCookieOptions());
   return res.json({ success: true, message: 'Logged out successfully' });
 };
 

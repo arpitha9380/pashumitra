@@ -1,4 +1,5 @@
 import { prisma } from '../../utils/prisma.js';
+import { DEFAULT_MILK_PRICE_PER_LITER } from '../../utils/constants.js';
 
 export interface ProfitForecastResult {
   farmId: number;
@@ -53,8 +54,7 @@ export const forecastFarmProfit = async (farmId: number): Promise<ProfitForecast
     }
   }
 
-  // Assuming average milk price of ₹40/L
-  const milkPrice = 40; 
+  const milkPrice = farm.milkPricePerLiter || DEFAULT_MILK_PRICE_PER_LITER;
   const currentRevenue = (currentMilkLiters * milkPrice) + animalSalesRevenue;
   const prevRevenue = (prevMilkLiters * milkPrice);
 

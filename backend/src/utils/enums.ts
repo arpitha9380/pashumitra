@@ -1,7 +1,65 @@
-export type Role = 'FARMER' | 'ADMIN';
+export type Role =
+  | 'SUPER_ADMIN'
+  | 'ADMIN'
+  | 'FARM_OWNER'
+  | 'MULTI_FARM_MANAGER'
+  | 'FARMER'
+  | 'FARM_MANAGER'
+  | 'SUPERVISOR';
+
 export const Role = {
-  FARMER: 'FARMER' as const,
+  SUPER_ADMIN: 'SUPER_ADMIN' as const,
   ADMIN: 'ADMIN' as const,
+  FARM_OWNER: 'FARM_OWNER' as const,
+  MULTI_FARM_MANAGER: 'MULTI_FARM_MANAGER' as const,
+  FARMER: 'FARMER' as const,
+  FARM_MANAGER: 'FARM_MANAGER' as const,
+  SUPERVISOR: 'SUPERVISOR' as const,
+};
+
+export type WorkforcePosition =
+  | 'MILKING'
+  | 'ANIMAL_CARE'
+  | 'FEEDING'
+  | 'HYGIENE'
+  | 'VET_ASSISTANT'
+  | 'MAINTENANCE'
+  | 'SUPERVISOR_STAFF'
+  | 'OTHER';
+
+export const WorkforcePosition = {
+  MILKING: 'MILKING' as const,
+  ANIMAL_CARE: 'ANIMAL_CARE' as const,
+  FEEDING: 'FEEDING' as const,
+  HYGIENE: 'HYGIENE' as const,
+  VET_ASSISTANT: 'VET_ASSISTANT' as const,
+  MAINTENANCE: 'MAINTENANCE' as const,
+  SUPERVISOR_STAFF: 'SUPERVISOR_STAFF' as const,
+  OTHER: 'OTHER' as const,
+};
+
+export type WorkforceStatus = 'ACTIVE' | 'INACTIVE' | 'ON_LEAVE';
+export const WorkforceStatus = {
+  ACTIVE: 'ACTIVE' as const,
+  INACTIVE: 'INACTIVE' as const,
+  ON_LEAVE: 'ON_LEAVE' as const,
+};
+
+export type MonitoringCategory =
+  | 'HYGIENE'
+  | 'CLEANING'
+  | 'MAINTENANCE'
+  | 'ANIMAL_AREA'
+  | 'FEED_STORAGE'
+  | 'WATER_FACILITY';
+
+export const MonitoringCategory = {
+  HYGIENE: 'HYGIENE' as const,
+  CLEANING: 'CLEANING' as const,
+  MAINTENANCE: 'MAINTENANCE' as const,
+  ANIMAL_AREA: 'ANIMAL_AREA' as const,
+  FEED_STORAGE: 'FEED_STORAGE' as const,
+  WATER_FACILITY: 'WATER_FACILITY' as const,
 };
 
 export type Species = 'COW' | 'BUFFALO';

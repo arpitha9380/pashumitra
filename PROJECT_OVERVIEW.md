@@ -1,34 +1,34 @@
-# Dairy Farm Management System — Comprehensive Overview & Technical Roadmap
+# PashuMitra — Comprehensive Project Overview & Technical Status
 
-This document provides a thorough overview of the **Dairy Farm Management System** codebase, detailing system architecture, module capabilities, database schema, security assessment, performance bottlenecks, and a prioritized technical improvement roadmap.
-
----
-
-## 🏢 1. Project Summary
-
-The **Dairy Farm Management System** is a full-stack, multi-tenant agricultural web application designed to digitize dairy farm operations and livestock tracking. It enables farmers and administrators to monitor cattle inventory, medical health histories, vaccination compliance, daily fodder consumption, milk yields, breeding cycles, farm expenditures, and commercial animal sales.
+This document provides an up-to-date overview of the **PashuMitra — AI-Powered Dairy Farm Management and Decision Support Platform** codebase, detailing its architecture, database schema, preserved and enhanced modules, newly implemented capabilities, role-based access control, AI Copilot upgrade, verification status, and excluded/future scope.
 
 ---
 
-## 🏗️ 2. Architecture & Tech Stack
+## 1. Project Summary
 
-The application is structured as a decoupled monorepo containing a Node.js Express REST API backend and a Vite-powered React 18 frontend, backed by **PostgreSQL** (with local **SQLite** fallback) via **Prisma ORM**.
+**PashuMitra** is a full-stack, multi-tenant dairy farm management and AI decision support platform built to digitize livestock operations, workforce records, photo-based farm monitoring, and multi-farm analytics. It supports three hierarchical authentication levels (**Super Admin**, **Farm Owner / Multi-Farm Manager**, and **Farm Manager / Supervisor**) and enables authorized users to manage farms, livestock inventory, clinical health records, vaccinations, feed rations, morning/evening milk yields, breeding cycles, expenses, sales, workforce records, photo monitoring evidence, CSV/PDF reports, multi-farm comparisons, and an evidence-grounded AI Copilot.
+
+---
+
+## 2. Architecture & Tech Stack
+
+The repository is a decoupled monorepo with a Node.js + Express + TypeScript REST API (`backend/`) and a Vite + React 18 + TypeScript SPA (`frontend/`), backed by **PostgreSQL** (`backend/prisma/schema.prisma`) with a preserved **SQLite** fallback (`backend/prisma/schema.sqlite.prisma` loaded dynamically when `DATABASE_URL` begins with `file:`).
 
 ```text
 ┌────────────────────────────────────────────────────────┐
 │                   Vite + React 18 SPA                  │
-│             TypeScript, Tailwind CSS, Recharts         │
+│     TypeScript, Tailwind CSS, React Query, Recharts    │
 └───────────────────────────┬────────────────────────────┘
-                            │ Axios HTTP API Requests (JWT Auth)
+                            │ Axios HTTP API (JWT + Refresh Cookie)
                             ▼
 ┌────────────────────────────────────────────────────────┐
 │               Node.js + Express.js REST API            │
-│            TypeScript, Zod Input Validation            │
+│       TypeScript (ESM), Zod, Helmet, Rate Limiter      │
 └───────────────────────────┬────────────────────────────┘
                             │ Prisma ORM
                             ▼
 ┌────────────────────────────────────────────────────────┐
-│         PostgreSQL Database (or SQLite dev.db)         │
+│     PostgreSQL Database (or SQLite Fallback dev.db)    │
 └────────────────────────────────────────────────────────┘
 ```
 
@@ -36,29 +36,33 @@ The application is structured as a decoupled monorepo containing a Node.js Expre
 
 | Layer | Component / Package | File Reference | Purpose |
 | :--- | :--- | :--- | :--- |
-| **Frontend Framework** | React 18 + TypeScript | `frontend/src/App.tsx` | SPA rendering and routing |
-| **Build Tool** | Vite | `frontend/vite.config.ts` | Fast module bundler and dev server |
-| **Styling System** | Tailwind CSS | `frontend/tailwind.config.js` | Glassmorphic agricultural theme |
-| **Routing & Auth** | React Router v6 + Auth Context | `frontend/src/context/AuthContext.tsx` | Route protection & auth state management |
-| **Theme / Display** | Theme Context | `frontend/src/context/ThemeContext.tsx` | UI light/dark mode configuration and toggle control |
-| **State Caching** | @tanstack/react-query | `frontend/src/App.tsx` | Server-state caching and deduplication |
-| **Visualizations** | Recharts | `frontend/src/pages/Dashboard.tsx` | Interactive line, bar, pie, and donut charts |
-| **Document Export** | jsPDF & jsPDF-AutoTable | `frontend/src/pages/Reports.tsx` | Client-side PDF generation & CSV exports |
-| **Backend API** | Express.js + TypeScript | `backend/src/app.ts` | RESTful API routes & error handling |
-| **Database ORM** | Prisma ORM | `backend/prisma/schema.prisma` | Data modeling, migrations, and queries |
-| **Database Engine** | **PostgreSQL** | PostgreSQL instance | Primary database engine for development and deployment (with SQLite fallback) |
-| **Security & Auth** | Zod + JWT + bcryptjs + Helmet | `backend/src/validators/index.ts` | Input schema validation & password hashing |
+| **Frontend Framework** | React 18 + TypeScript | `frontend/src/App.tsx` | SPA routing, layout shell, role-gated admin route, and providers |
+| **Build Tool** | Vite | `frontend/vite.config.ts` | Dev server (`/api` proxy) and production bundler |
+| **Styling System** | Tailwind CSS | `frontend/tailwind.config.js` | Agricultural green/neutral design system |
+| **Auth & State** | React Context + `@tanstack/react-query` | `frontend/src/context/AuthContext.tsx` | Session verification, role helpers, logout, and query caching |
+| **HTTP Client** | Axios | `frontend/src/services/api.ts` | Bearer token injection and queued 401 refresh interceptor |
+| **Visualizations** | Recharts | `frontend/src/pages/Dashboard.tsx` | Line, bar, farm-comparison, and donut charts |
+| **Document Export** | jsPDF & jsPDF-AutoTable | `frontend/src/utils/pdfExport.ts` | Client-side PDF table export and CSV generation |
+| **Backend API** | Express.js + TypeScript (ESM) | `backend/src/app.ts` | REST endpoints (`8mb` JSON limit for monitoring photos), security middleware, and error handling |
+| **Access Control** | Hierarchical RBAC + Farm Assignments | `backend/src/utils/accessControl.ts` | Role helpers and READ/WRITE farm-level scoping |
+| **Validation & Security** | Zod, JWT, bcryptjs, Helmet, Rate-Limit | `backend/src/validators/index.ts` | Schema validation, password hashing, and API hardening |
+| **Database ORM** | Prisma ORM | `backend/prisma/schema.prisma` | PostgreSQL schema (+ `schema.sqlite.prisma` runtime fallback in `backend/src/utils/prisma.ts`) |
+| **AI Decision Engine** | Evidence-Grounded Copilot + Forecasting + LLM | `backend/src/ai/` | Diagnostic record retriever, forecasting, anomaly detection, simulation, and Groq/Gemini/deterministic Copilot |
+| **Testing** | Vitest + Supertest | `backend/vitest.config.ts` | End-to-end API integration test suite |
 
 ---
 
-## 🗄️ 3. Database Schema & Relationships
+## 3. Database Schema & Seeding
 
-The database schema defined in `backend/prisma/schema.prisma` enforces multi-tenancy and cascade deletion across related records.
+The Prisma schemas (`backend/prisma/schema.prisma` for PostgreSQL and `backend/prisma/schema.sqlite.prisma` for SQLite) model multi-tenant ownership, farm assignments, workforce records, photo monitoring, operational livestock modules, and AI artifacts:
 
 ```text
-User (1)
+User (1) [isActive, role]
   │
-  ├── Farm (N)
+  ├── Farm (N) [milkPricePerLiter]
+  │     ├── FarmAssignment (N) [userId, farmId, role]
+  │     ├── WorkforceMember (N) [staffCode, name, position, responsibilities, status, joiningDate]
+  │     ├── FarmMonitoringPhoto (N) [category, imageUrl, latitude, longitude, capturedAt, uploadedByUserId]
   │     ├── Animal (N)
   │     │     ├── HealthRecord (N)
   │     │     ├── Vaccination (N)
@@ -73,24 +77,67 @@ User (1)
   │     ├── AIAnomaly (N) [Cascade]
   │     └── AIBriefing (N) [Cascade]
   │
+  ├── FarmAssignment (N) [Assigned Manager/Supervisor Farms]
+  ├── FarmMonitoringPhoto (N) [UploadedBy]
   ├── Notification (N)
   └── AIConversation (N)
         └── AIConversationMessage (N)
 ```
 
+- **Synthetic Dataset & Seeding**: `generate_dataset.js` generates CSV datasets in `dataset/`. `backend/prisma/seed.cjs` seeds demo accounts (`farmer@example.com`, `admin@example.com`, `manager@example.com`), farms, `FarmAssignment` links, `WorkforceMember` records, and operational CSV records. `backend/prisma/migrate_sqlite_to_pg.js` supports migrating local SQLite data to PostgreSQL.
+
 ---
 
-## 🧩 4. Module Breakdown
+## 4. Module Breakdown
+
+### Backend (`backend/src/`)
 
 | Module | Location | Responsibilities |
 | :--- | :--- | :--- |
-| **Authentication** | `backend/src/controllers/authController.ts` | Registration, bcrypt password hashing, 15m Access Token + 7d HTTP-only Refresh Cookie, `/api/auth/me`. |
-| **Farm Management** | `backend/src/controllers/farmController.ts` | Multi-location farm management with state/district details. |
-| **Livestock Inventory** | `backend/src/controllers/animalController.ts` | Tag search, species/breed/gender/status filters, age/weight sorting, animal 360 profile. |
-| **AI Decision Support** | `backend/src/controllers/aiController.ts` | 7/14/30-day milk/profit forecasting, health anomaly detection, feed ration optimization, automated recommendations, daily briefings generation, and AI Copilot chatbot integration. |
-| **Notifications** | `backend/src/controllers/notificationController.ts` | Smart alert notifications with unread badge counter (`🔔`). |
-| **Clinical Health & Vaccines** | `backend/src/controllers/healthController.ts`<br/>`backend/src/controllers/vaccinationController.ts` | Medical condition logging, vaccination schedules, overdue vaccination count alerts. |
-| **Feed & Milk Yields** | `backend/src/controllers/feedController.ts`<br/>`backend/src/controllers/milkController.ts` | Feed intake, morning/evening milk production tracking, yield trend calculations. |
-| **Breeding & Sales** | `backend/src/controllers/breedingController.ts`<br/>`backend/src/controllers/salesController.ts` | AI / Natural breeding, delivery prediction, sale records with atomic status change (`ACTIVE` ➔ `SOLD`). |
-| **Expenses** | `backend/src/controllers/expenseController.ts` | Recording, tracking, and categorization of expenditures (feed, medical, general, breeding) with farm-level mapping. |
-| **Analytics & Reports** | `backend/src/controllers/dashboardController.ts`<br/>`backend/src/controllers/reportController.ts` | Aggregated dashboard KPIs, monthly revenue/profit calculations, 6 Recharts visual charts, custom range reporting, CSV exports, PDF report generation. |
+| **Authentication & RBAC** | `controllers/authController.ts`<br/>`middleware/authMiddleware.ts`<br/>`utils/accessControl.ts` | Registration (enforces `FARMER` role), bcrypt hashing, active-account (`isActive`) enforcement on login/refresh, 15m JWT Access Token, 7d HTTP-only Refresh Cookie, and `getFarmWhereForUser` / `checkFarmAccess` enforcement (`SUPER_ADMIN`/`ADMIN`, `FARM_OWNER`/`MULTI_FARM_MANAGER`/`FARMER`, `FARM_MANAGER`/`SUPERVISOR`). |
+| **Super Admin** | `controllers/adminController.ts`<br/>`routes/adminRoutes.ts` | Platform-wide overview (`/api/admin/overview`), user listing/role/status updates (`/api/admin/users`), and `FarmAssignment` management (`/api/admin/assignments`). |
+| **Farm Management** | `controllers/farmController.ts` | Multi-location farm CRUD with ownership/assignment scoping, per-farm `milkPricePerLiter`, and `_count` summaries (animals, expenses, workforce, monitoring photos). |
+| **Workforce Management** | `controllers/workforceController.ts`<br/>`routes/workforceRoutes.ts` | Farm-record staff management (non-login records) with unique `staffCode` per farm, contact info, role/position, responsibilities, joining date, status (`ACTIVE`/`INACTIVE`/`ON_LEAVE`), total/farm-wise summaries, and farm/status/position/search filters. |
+| **Farm Monitoring (Photo Evidence)** | `controllers/monitoringController.ts`<br/>`routes/monitoringRoutes.ts` | Photo-evidence upload/listing/deletion across `HYGIENE`, `CLEANING`, `MAINTENANCE`, `ANIMAL_AREA`, `FEED_STORAGE`, and `WATER_FACILITY`, storing farm association, timestamp, uploader identity, and optional browser GPS coordinates (without fabricating coordinates or blocking uploads when GPS is unavailable). |
+| **Livestock Inventory** | `controllers/animalController.ts` | Paginated search/filtering (species, breed, gender, status, farm), sorting, unique tag checks, and 360° individual animal record retrieval. |
+| **Health & Vaccinations** | `controllers/healthController.ts`<br/>`controllers/vaccinationController.ts` | Medical diagnoses/treatments and immunization tracking with `?farmId=`, `upcoming`, and `overdue` filters plus automatic notification generation (`syncUserNotifications`). |
+| **Feed & Milk Production** | `controllers/feedController.ts`<br/>`controllers/milkController.ts` | Paginated fodder/concentrate logs and morning/evening milking logs with farm filtering (`?farmId=`) and server-computed `totalLiters`. |
+| **Breeding, Expenses & Sales** | `controllers/breedingController.ts`<br/>`controllers/expenseController.ts`<br/>`controllers/salesController.ts` | Insemination/pregnancy tracking, farm expense CRUD, and atomic animal sale transactions (`ACTIVE` → `SOLD` inside `prisma.$transaction`), all with `?farmId=` support. |
+| **Dashboard & Reports** | `controllers/dashboardController.ts`<br/>`controllers/reportController.ts` | Farm-scoped dashboard KPIs (`activeWorkforceCount`, `monitoringPhotosCount`, per-farm `milkPricePerLiter` revenue), 45-day milk production trend, multi-farm comparison (`GET /api/dashboard/farm-comparison`), and 9-module date-ranged report datasets (`milk`, `expenses`, `feed`, `health`, `vaccinations`, `breeding`, `sales`, `workforce`, `monitoring`). |
+| **Notifications** | `controllers/notificationController.ts`<br/>`services/notificationService.ts` | Automatic daily alert sync (`syncUserNotifications`) scoped via `getFarmWhereForUser` for overdue vaccinations and recent health issues. |
+| **AI Decision Support & Copilot** | `controllers/aiController.ts`<br/>`src/ai/copilot/*`<br/>`src/ai/*` | Evidence-grounded Copilot (`contextRetriever.ts`, `diagnosticEngine.ts`, `farmCopilot.ts`, `geminiService.ts`), supporting single-farm or consolidated multi-farm (`scope: 'ALL'`) queries, Confirmed Findings vs. Possible Contributing Factors separation, conversational `conversationId` follow-ups, plus milk/profit forecasting, anomaly detection, ration optimization, and What-If simulation using each farm's configured `milkPricePerLiter`. |
+
+### Frontend (`frontend/src/`)
+
+- **Core Layout & Navigation**: `layouts/MainLayout.tsx` wraps `Sidebar.tsx` (role-aware navigation including **Workforce**, **Farm Monitoring**, and admin-only **Super Admin**), `Navbar.tsx` (with global animal search and `NotificationsDropdown.tsx`), and the floating `AICopilotChat.tsx` (supports individual farm selection or `ALL` farms consolidated analysis).
+- **Operational Pages**: `Dashboard.tsx` (farm scope selector, KPI cards, Multi-Farm Comparison chart/table, Latest Monitoring Photos strip, and milk/expense charts), `Farms.tsx` (including per-farm `milkPricePerLiter`), `Workforce.tsx`, `FarmMonitoring.tsx` (optional browser GPS capture + category/farm filters + gallery), `SuperAdmin.tsx`, `Animals.tsx`, `AnimalDetail.tsx`, `Health.tsx`, `Vaccinations.tsx`, `Feed.tsx`, `MilkProduction.tsx`, `Breeding.tsx`, `Expenses.tsx`, `Sales.tsx`, and `Settings.tsx`.
+- **Analytics & AI Pages**: `Reports.tsx` (9-module CSV/PDF exports + farm filtering + AI Watchlist tab) and `AIInsights.tsx`.
+
+---
+
+## 5. Verification Status
+
+Latest verified checks across the workspace:
+
+- **Backend Typecheck (`npm.cmd run typecheck`)**: Passes (`tsc --noEmit`, exit code `0`).
+- **Backend Build (`npm.cmd run build`)**: Passes (`tsc`, exit code `0`).
+- **Frontend Typecheck (`npm.cmd run typecheck`)**: Passes (`tsc --noEmit`, exit code `0`).
+- **Frontend Production Build (`npm.cmd run build`)**: Passes (`vite build`, exit code `0`).
+- **Backend Integration Suite (`npm.cmd test`)**: Vitest executes 4 test suites (`auth.test.ts`, `tenant.test.ts`, `modules.test.ts`, `ai.test.ts`) against an ephemeral SQLite database (`schema.sqlite.prisma` with `NODE_ENV=test`), verifying authentication, multi-tenant farm/assignment isolation, Super Admin controls, Workforce, Monitoring, operational modules, Dashboard/Reports, and upgraded Copilot diagnostics.
+
+---
+
+## 6. External Credentials & Future Scope
+
+### Optional / Runtime Configuration
+
+- **PostgreSQL Connection**: Requires configuring `DATABASE_URL` in `backend/.env` when deploying to PostgreSQL (SQLite `file:` URLs work locally out of the box).
+- **LLM API Keys (Optional)**: `GROQ_API_KEY` or `GEMINI_API_KEY` can be configured in `backend/.env` for LLM synthesis in `AICopilotChat` / briefings; when absent, the Copilot falls back cleanly to its deterministic evidence-grounded `diagnosticEngine.ts`.
+
+### Explicitly Excluded From Current Phase (Future Possibilities)
+
+- External dairy market intelligence (live milk price feeds, feed/fodder market price APIs, government scheme portals).
+- AI image analysis on monitoring photographs.
+- CCTV / live video surveillance or IoT sensor hardware integration.
+- Complex offline PWA background synchronization.
+- Automated WhatsApp/SMS notification gateways.

@@ -1,12 +1,20 @@
 import { Response, NextFunction } from 'express';
 import { prisma } from '../utils/prisma.js';
 import { AuthRequest } from '../middleware/authMiddleware.js';
+import { parsePositiveInt } from '../utils/params.js';
+import { checkFarmAccess, getAnimalWhereForUser, getFarmWhereForUser } from '../utils/accessControl.js';
 
 export const getReportsData = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
-    const userId = req.user?.id;
-    const isFarmer = req.user?.role !== 'ADMIN';
     const { range, type, startDate, endDate } = req.query;
+    const farmId = parsePositiveInt(req.query.farmId);
+
+    if (farmId) {
+      const access = await checkFarmAccess(req.user, farmId, 'READ');
+      if (!access.allowed) {
+        return res.status(access.status).json({ success: false, message: access.message });
+      }
+    }
 
     const now = new Date();
     let start: Date;
@@ -24,14 +32,13 @@ export const getReportsData = async (req: AuthRequest, res: Response, next: Next
     } else if (range === 'yearly') {
       start = new Date(now.getFullYear(), 0, 1);
     } else {
-      // Default last 90 days
       start = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000);
     }
 
-    const farmFilter = isFarmer ? { userId } : {};
-    const animalFilter = isFarmer ? { farm: { userId } } : {};
+    const animalFilter = farmId ? { farmId } : getAnimalWhereForUser(req.user);
+    const farmRelationFilter = farmId ? { farmId } : { farm: getFarmWhereForUser(req.user) };
 
-    let reportData: any = {};
+    const reportData: any = {};
 
     if (type === 'milk' || type === 'all' || !type) {
       reportData.milk = await prisma.milkProduction.findMany({
@@ -51,7 +58,7 @@ export const getReportsData = async (req: AuthRequest, res: Response, next: Next
 
     if (type === 'expense' || type === 'all' || !type) {
       reportData.expenses = await prisma.expense.findMany({
-        where: { farm: farmFilter, expenseDate: { gte: start, lte: end } },
+        where: { ...farmRelationFilter, expenseDate: { gte: start, lte: end } },
         include: { farm: { select: { name: true, district: true } } },
         orderBy: { expenseDate: 'desc' },
       });
@@ -86,6 +93,25 @@ export const getReportsData = async (req: AuthRequest, res: Response, next: Next
         where: { animal: animalFilter, saleDate: { gte: start, lte: end } },
         include: { animal: { select: { tagNumber: true, name: true, breed: true } } },
         orderBy: { saleDate: 'desc' },
+      });
+    }
+
+    if (type === 'workforce' || type === 'all' || !type) {
+      reportData.workforce = await prisma.workforceMember.findMany({
+        where: farmRelationFilter,
+        include: { farm: { select: { name: true, district: true } } },
+        orderBy: { joiningDate: 'desc' },
+      });
+    }
+
+    if (type === 'monitoring' || type === 'all' || !type) {
+      reportData.monitoring = await prisma.farmMonitoringPhoto.findMany({
+        where: { ...farmRelationFilter, capturedAt: { gte: start, lte: end } },
+        include: {
+          farm: { select: { name: true } },
+          uploadedBy: { select: { name: true, role: true } },
+        },
+        orderBy: { capturedAt: 'desc' },
       });
     }
 

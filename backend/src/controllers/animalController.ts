@@ -3,30 +3,37 @@ import { prisma } from '../utils/prisma.js';
 import { animalSchema } from '../validators/index.js';
 import { AuthRequest } from '../middleware/authMiddleware.js';
 import { Species, Gender, AnimalStatus } from '../utils/enums.js';
+import { parsePositiveInt } from '../utils/params.js';
+import {
+  checkFarmAccess,
+  ciContains,
+  getAnimalWhereForUser,
+  isSuperAdmin,
+} from '../utils/accessControl.js';
 
 export const getAnimals = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
-    const userId = req.user?.id;
-    const isFarmer = req.user?.role !== 'ADMIN';
-
     const { search, species, breed, gender, status, farmId, sortBy, sortOrder, page = 1, limit = 100 } = req.query;
 
     const whereClause: any = {
-      ...(isFarmer ? { farm: { userId } } : {}),
+      ...getAnimalWhereForUser(req.user),
     };
 
     if (search) {
       whereClause.OR = [
-        { tagNumber: { contains: String(search), mode: 'insensitive' } },
-        { name: { contains: String(search), mode: 'insensitive' } },
+        { tagNumber: ciContains(String(search)) },
+        { name: ciContains(String(search)) },
       ];
     }
 
     if (species) whereClause.species = species as Species;
-    if (breed) whereClause.breed = { contains: String(breed), mode: 'insensitive' };
+    if (breed) whereClause.breed = ciContains(String(breed));
     if (gender) whereClause.gender = gender as Gender;
     if (status) whereClause.status = status as AnimalStatus;
-    if (farmId) whereClause.farmId = parseInt(String(farmId), 10);
+    if (farmId) {
+      const parsedFarmId = parsePositiveInt(farmId);
+      if (parsedFarmId) whereClause.farmId = parsedFarmId;
+    }
 
     let orderBy: any = { createdAt: 'desc' };
     if (sortBy === 'age') {
@@ -37,7 +44,9 @@ export const getAnimals = async (req: AuthRequest, res: Response, next: NextFunc
       orderBy = { tagNumber: sortOrder === 'desc' ? 'desc' : 'asc' };
     }
 
-    const skip = (Number(page) - 1) * Number(limit);
+    const pageNum = Math.max(1, Number(page) || 1);
+    const limitNum = Math.min(500, Math.max(1, Number(limit) || 100));
+    const skip = (pageNum - 1) * limitNum;
 
     const [animals, total] = await Promise.all([
       prisma.animal.findMany({
@@ -48,7 +57,7 @@ export const getAnimals = async (req: AuthRequest, res: Response, next: NextFunc
         },
         orderBy,
         skip,
-        take: Number(limit),
+        take: limitNum,
       }),
       prisma.animal.count({ where: whereClause }),
     ]);
@@ -58,9 +67,9 @@ export const getAnimals = async (req: AuthRequest, res: Response, next: NextFunc
       data: animals,
       pagination: {
         total,
-        page: Number(page),
-        limit: Number(limit),
-        totalPages: Math.ceil(total / Number(limit)),
+        page: pageNum,
+        limit: limitNum,
+        totalPages: Math.ceil(total / limitNum),
       },
     });
   } catch (error) {
@@ -70,14 +79,15 @@ export const getAnimals = async (req: AuthRequest, res: Response, next: NextFunc
 
 export const getAnimalById = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
-    const animalId = parseInt(String(req.params.id), 10);
-    const userId = req.user?.id;
-    const isFarmer = req.user?.role !== 'ADMIN';
+    const animalId = parsePositiveInt(req.params.id);
+    if (!animalId) {
+      return res.status(400).json({ success: false, message: 'Invalid animal ID' });
+    }
 
     const animal = await prisma.animal.findFirst({
       where: {
         id: animalId,
-        ...(isFarmer ? { farm: { userId } } : {}),
+        ...getAnimalWhereForUser(req.user),
       },
       include: {
         farm: true,
@@ -102,16 +112,11 @@ export const getAnimalById = async (req: AuthRequest, res: Response, next: NextF
 
 export const createAnimal = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
-    const userId = req.user?.id;
-    const isFarmer = req.user?.role !== 'ADMIN';
-
     const validated = animalSchema.parse(req.body);
 
-    const farm = await prisma.farm.findFirst({
-      where: { id: validated.farmId, ...(isFarmer ? { userId } : {}) },
-    });
-    if (!farm) {
-      return res.status(400).json({ success: false, message: 'Invalid or unauthorized Farm ID' });
+    const access = await checkFarmAccess(req.user, validated.farmId, 'WRITE');
+    if (!access.allowed) {
+      return res.status(access.status).json({ success: false, message: access.message });
     }
 
     const existingTag = await prisma.animal.findFirst({
@@ -150,23 +155,43 @@ export const createAnimal = async (req: AuthRequest, res: Response, next: NextFu
 
 export const updateAnimal = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
-    const animalId = parseInt(String(req.params.id), 10);
-    const userId = req.user?.id;
-    const isFarmer = req.user?.role !== 'ADMIN';
+    const animalId = parsePositiveInt(req.params.id);
+    if (!animalId) {
+      return res.status(400).json({ success: false, message: 'Invalid animal ID' });
+    }
 
     const existing = await prisma.animal.findFirst({
-      where: { id: animalId, ...(isFarmer ? { farm: { userId } } : {}) },
+      where: { id: animalId, ...getAnimalWhereForUser(req.user) },
     });
     if (!existing) {
       return res.status(404).json({ success: false, message: 'Animal not found or unauthorized' });
     }
 
+    const currentAccess = await checkFarmAccess(req.user, existing.farmId, 'WRITE');
+    if (!currentAccess.allowed) {
+      return res.status(currentAccess.status).json({ success: false, message: currentAccess.message });
+    }
+
     const validated = animalSchema.parse(req.body);
 
-    if (existing.status === 'SOLD' && validated.status === 'ACTIVE' && req.user?.role !== 'ADMIN') {
+    const targetAccess = await checkFarmAccess(req.user, validated.farmId, 'WRITE');
+    if (!targetAccess.allowed) {
+      return res.status(targetAccess.status).json({ success: false, message: 'Invalid or unauthorized target Farm ID' });
+    }
+
+    if (validated.tagNumber !== existing.tagNumber || validated.farmId !== existing.farmId) {
+      const duplicateTag = await prisma.animal.findFirst({
+        where: { farmId: validated.farmId, tagNumber: validated.tagNumber, NOT: { id: animalId } },
+      });
+      if (duplicateTag) {
+        return res.status(400).json({ success: false, message: 'Animal tag number must be unique within farm' });
+      }
+    }
+
+    if (existing.status === 'SOLD' && validated.status === 'ACTIVE' && !isSuperAdmin(req.user?.role)) {
       return res.status(403).json({
         success: false,
-        message: 'Only an Administrator can restore a SOLD animal back to ACTIVE status',
+        message: 'Only a Super Admin can restore a SOLD animal back to ACTIVE status',
       });
     }
 
@@ -199,15 +224,21 @@ export const updateAnimal = async (req: AuthRequest, res: Response, next: NextFu
 
 export const deleteAnimal = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
-    const animalId = parseInt(String(req.params.id), 10);
-    const userId = req.user?.id;
-    const isFarmer = req.user?.role !== 'ADMIN';
+    const animalId = parsePositiveInt(req.params.id);
+    if (!animalId) {
+      return res.status(400).json({ success: false, message: 'Invalid animal ID' });
+    }
 
     const existing = await prisma.animal.findFirst({
-      where: { id: animalId, ...(isFarmer ? { farm: { userId } } : {}) },
+      where: { id: animalId, ...getAnimalWhereForUser(req.user) },
     });
     if (!existing) {
       return res.status(404).json({ success: false, message: 'Animal not found or unauthorized' });
+    }
+
+    const access = await checkFarmAccess(req.user, existing.farmId, 'WRITE');
+    if (!access.allowed) {
+      return res.status(access.status).json({ success: false, message: access.message });
     }
 
     await prisma.animal.delete({ where: { id: animalId } });
