@@ -52,23 +52,16 @@ export const AICopilotChat: React.FC = () => {
   const handleSend = async () => {
     if (!input.trim() || loading) return;
 
-    if (farms.length === 0) {
-      setMessages((prev) => [
-        ...prev,
-        { role: 'AI', content: 'No authorized farms found for your account. Register or request farm access first.' },
-      ]);
-      return;
-    }
-
     const userMessage = input.trim();
     setMessages((prev) => [...prev, { role: 'USER', content: userMessage }]);
     setInput('');
     setLoading(true);
 
     try {
-      const isAll = selectedScope === 'ALL';
+      const isAll = farms.length === 0 || selectedScope === 'ALL';
+      const parsedFarmId = parseInt(selectedScope, 10);
       const res = await api.post('/ai/copilot', {
-        ...(isAll ? { scope: 'ALL' } : { farmId: parseInt(selectedScope, 10) }),
+        ...(isAll || Number.isNaN(parsedFarmId) ? { scope: 'ALL' } : { farmId: parsedFarmId }),
         query: userMessage,
         ...(conversationId ? { conversationId } : {}),
       });

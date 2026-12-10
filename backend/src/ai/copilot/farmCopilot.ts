@@ -2,9 +2,46 @@ import { prisma } from '../../utils/prisma.js';
 import { detectIntent } from './intentDetector.js';
 import * as tools from './tools.js';
 import { callGeminiAPI } from './geminiService.js';
-import { AuthUserContext } from '../../utils/accessControl.js';
+import { AuthUserContext, getFarmWhereForUser } from '../../utils/accessControl.js';
 import { retrieveFarmDiagnosticContext, retrieveMultiFarmContexts } from './contextRetriever.js';
 import { buildDiagnosticReport } from './diagnosticEngine.js';
+
+const isConversationalGreetingOrHelp = (query: string): boolean => {
+  const trimmed = query.trim();
+  return (
+    /^(hi+|hello+|hey+|hlo+|hola|namaste|howdy|greetings|yo|sup|good\s*(morning|afternoon|evening|day))[\s!.,?]*$/i.test(trimmed) ||
+    /^(help|what can you do|what do you do|how do you work|who are you|capabilities|examples?|start|menu)[\s!.,?]*$/i.test(trimmed) ||
+    /^(hi+|hello+|hey+)[,\s]+(what can you do|how can you help|help|who are you)[\s!.,?]*$/i.test(trimmed)
+  );
+};
+
+const buildWelcomeResponse = (farms: Array<{ id: number; name: string }>): string => {
+  const farmStatusLine =
+    farms.length > 0
+      ? `I currently have access to **${farms.length} farm${farms.length > 1 ? 's' : ''}** (${farms
+          .slice(0, 3)
+          .map((f) => f.name)
+          .join(', ')}${farms.length > 3 ? ', …' : ''}) and can inspect your real records before answering.`
+      : 'You do not have any farms registered or assigned yet. Add a farm on the **Farms** page (or request farm access from your Farm Owner / Super Admin) and log animals, milk, or feed so I can analyze your data.';
+
+  return [
+    'Hello! Welcome to the **PashuMitra AI Decision Copilot**.',
+    '',
+    farmStatusLine,
+    '',
+    '**What I can help you with:**',
+    '- **Milk & Feed Diagnostics:** Identify why milk output changed while feed or farm costs shifted.',
+    '- **Herd Health & Vaccinations:** Spot animals with yield drops, recent clinical issues, and overdue vaccines.',
+    '- **Multi-Farm Comparison:** Compare production, expenses, and workforce across your authorized farms.',
+    '- **Actionable Next Steps:** Separate confirmed facts from possible causes with prioritized recommendations.',
+    '',
+    '**Try asking:**',
+    '- *"Why has milk production dropped while feed expenses increased?"*',
+    '- *"Which animals show declining milk yields or overdue vaccinations?"*',
+    '- *"Compare performance across all my farms for the last 30 days."*',
+    '- *"Give me a summary of milk output and feed costs this week."*',
+  ].join('\n');
+};
 
 export const handleCopilotQuery = async (
   userId: number,
@@ -43,6 +80,43 @@ export const handleCopilotQuery = async (
     await prisma.aIConversationMessage.create({
       data: { conversationId: conversation.id, role: 'USER', content: query },
     });
+  }
+
+  const effectiveUser = userContext || { id: userId, email: '', role: 'FARMER', name: '' };
+
+  if (isConversationalGreetingOrHelp(query)) {
+    const authorizedFarms = await prisma.farm.findMany({
+      where: getFarmWhereForUser(effectiveUser),
+      select: { id: true, name: true },
+      orderBy: { name: 'asc' },
+    });
+    const welcomeText = buildWelcomeResponse(authorizedFarms);
+    const savedMsg = await prisma.aIConversationMessage.create({
+      data: { conversationId: conversation.id, role: 'AI', content: welcomeText },
+    });
+    return {
+      conversationId: conversation.id,
+      response: welcomeText,
+      intent: 'greeting',
+      aiMode: 'DETERMINISTIC_ENGINE' as const,
+      evidence: {
+        confirmedFindings: [],
+        possibleFactors: [],
+        prioritizedActions:
+          authorizedFarms.length === 0
+            ? [
+                {
+                  priority: 'HIGH' as const,
+                  action: 'Register your first farm on the Farms page or request assignment from a Farm Owner / Super Admin.',
+                  why: 'Farm records unlock personalized milk, feed, and health diagnostics.',
+                },
+              ]
+            : [],
+        followUpChecks: [],
+        farmsAnalyzed: authorizedFarms.map((f) => ({ farmId: f.id, farmName: f.name })),
+      },
+      timestamp: savedMsg.createdAt,
+    };
   }
 
   const previousMessages = conversation.messages

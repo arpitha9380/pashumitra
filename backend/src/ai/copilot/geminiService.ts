@@ -40,7 +40,7 @@ STRICT RULES:
           Authorization: `Bearer ${groqKey}`,
         },
         body: JSON.stringify({
-          model: 'groq/compound-mini',
+          model: process.env.GROQ_MODEL || 'openai/gpt-oss-120b',
           messages: [
             { role: 'system', content: systemInstruction },
             { role: 'user', content: `Conversation History:\n${conversationHistory}\n\nUser Query: ${query}` },

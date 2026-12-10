@@ -181,4 +181,42 @@ describe('AI Decision Support & Upgraded Evidence-Grounded Copilot', () => {
       });
     expect(hijackRes.status).toBe(403);
   });
+
+  it('should greet users cleanly even when 0 farms exist, and guide on farm questions with 0 farms', async () => {
+    const ts = Date.now();
+    const zeroReg = await request(app).post('/api/auth/register').send({
+      name: 'Zero Farm User',
+      email: `zero_farm_${ts}@example.com`,
+      password: 'Password@123',
+    });
+    expect(zeroReg.status).toBe(201);
+    const zeroToken = zeroReg.body.data.token;
+
+    const hiRes = await request(app)
+      .post('/api/ai/copilot')
+      .set('Authorization', `Bearer ${zeroToken}`)
+      .send({ scope: 'ALL', query: 'hi' });
+    expect(hiRes.status).toBe(200);
+    expect(hiRes.body.data.intent).toBe('greeting');
+    expect(hiRes.body.data.response).toContain('PashuMitra AI Decision Copilot');
+    expect(hiRes.body.data.response).toContain('Try asking');
+
+    const whatRes = await request(app)
+      .post('/api/ai/copilot')
+      .set('Authorization', `Bearer ${zeroToken}`)
+      .send({ query: 'what can you do?' });
+    expect(whatRes.status).toBe(200);
+    expect(whatRes.body.data.intent).toBe('greeting');
+
+    const farmQRes = await request(app)
+      .post('/api/ai/copilot')
+      .set('Authorization', `Bearer ${zeroToken}`)
+      .send({
+        conversationId: hiRes.body.data.conversationId,
+        query: 'Why has milk production dropped?',
+      });
+    expect(farmQRes.status).toBe(200);
+    expect(farmQRes.body.data.response).toContain('No authorized farms or operational records were found');
+    expect(farmQRes.body.data.response).toContain('Farms');
+  });
 });

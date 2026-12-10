@@ -3,20 +3,44 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
+require("dotenv/config");
 const client_1 = require("@prisma/client");
 const bcryptjs_1 = __importDefault(require("bcryptjs"));
 const fs_1 = __importDefault(require("fs"));
 const path_1 = __importDefault(require("path"));
 const sync_1 = require("csv-parse/sync");
 
-const prisma = new client_1.PrismaClient();
+function createClient() {
+    const dbUrl = process.env.DATABASE_URL || '';
+    if (dbUrl.startsWith('file:')) {
+        const { PrismaClient: SqliteClient } = require('./client-sqlite/index.js');
+        return new SqliteClient({ datasources: { db: { url: dbUrl } } });
+    }
+    return new client_1.PrismaClient();
+}
+
+const prisma = createClient();
+
+function buildMonitoringSvgDataUrl(title, subtitle, accent) {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360">
+  <rect width="640" height="360" fill="#F6F8F5"/>
+  <rect x="24" y="24" width="592" height="312" rx="18" fill="#FFFFFF" stroke="#DDE5DE" stroke-width="3"/>
+  <rect x="44" y="48" width="12" height="72" rx="6" fill="${accent}"/>
+  <text x="74" y="78" font-family="Arial, sans-serif" font-size="24" font-weight="bold" fill="#17201A">${title}</text>
+  <text x="74" y="110" font-family="Arial, sans-serif" font-size="16" fill="#647067">${subtitle}</text>
+  <rect x="44" y="150" width="552" height="150" rx="12" fill="#EEF5F0"/>
+  <text x="320" y="232" text-anchor="middle" font-family="Arial, sans-serif" font-size="18" font-weight="bold" fill="#15803D">PashuMitra Farm Monitoring Evidence</text>
+</svg>`;
+    return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+}
 
 async function main() {
-    console.log('--- Starting SQLite Database CSV Seeding ---');
+    console.log('--- Starting Idempotent PashuMitra Database Seeding ---');
 
-    // 1. Create Demo Users
+    // 1. Upsert Demo Users (preserves existing registered accounts)
     const farmerPasswordHash = await bcryptjs_1.default.hash('Farmer@123', 10);
     const adminPasswordHash = await bcryptjs_1.default.hash('Admin@123', 10);
+    const managerPasswordHash = await bcryptjs_1.default.hash('Manager@123', 10);
 
     const demoFarmer = await prisma.user.upsert({
         where: { email: 'farmer@example.com' },
@@ -27,6 +51,7 @@ async function main() {
             passwordHash: farmerPasswordHash,
             phone: '+91 98765 43210',
             role: 'FARMER',
+            isActive: true,
         },
     });
 
@@ -39,10 +64,10 @@ async function main() {
             passwordHash: adminPasswordHash,
             phone: '+91 91234 56789',
             role: 'SUPER_ADMIN',
+            isActive: true,
         },
     });
 
-    const managerPasswordHash = await bcryptjs_1.default.hash('Manager@123', 10);
     const demoManager = await prisma.user.upsert({
         where: { email: 'manager@example.com' },
         update: {},
@@ -52,18 +77,19 @@ async function main() {
             passwordHash: managerPasswordHash,
             phone: '+91 98450 11223',
             role: 'FARM_MANAGER',
+            isActive: true,
         },
     });
 
-    console.log(`Created Users: ${demoFarmer.email}, ${demoAdmin.email}, ${demoManager.email}`);
+    console.log(`Demo Users Ready: ${demoFarmer.email}, ${demoAdmin.email}, ${demoManager.email}`);
 
-    // 2. Create Demo Farms for demoFarmer
+    // 2. Ensure Demo Farms with per-farm milkPricePerLiter
     const farmData = [
-        { name: 'Green Valley Dairy Farm', location: 'Near Mysuru Palace Road', district: 'Mysuru', state: 'Karnataka', pincode: '570001', totalArea: 15.5 },
-        { name: 'Cauvery River Cattle Farm', location: 'Srirangapatna Bypass', district: 'Mandya', state: 'Karnataka', pincode: '571401', totalArea: 22.0 },
-        { name: 'Hassan Hilltop Dairy', location: 'B.H. Road', district: 'Hassan', state: 'Karnataka', pincode: '573201', totalArea: 18.2 },
-        { name: 'Nandi View Livestock', location: 'Devanahalli Highway', district: 'Bengaluru Rural', state: 'Karnataka', pincode: '562110', totalArea: 12.0 },
-        { name: 'Chamarajanagar Organic Farm', location: 'Gundlupet Main Road', district: 'Chamarajanagar', state: 'Karnataka', pincode: '571313', totalArea: 30.0 }
+        { name: 'Green Valley Dairy Farm', location: 'Near Mysuru Palace Road', district: 'Mysuru', state: 'Karnataka', pincode: '570001', totalArea: 15.5, milkPricePerLiter: 54 },
+        { name: 'Cauvery River Cattle Farm', location: 'Srirangapatna Bypass', district: 'Mandya', state: 'Karnataka', pincode: '571401', totalArea: 22.0, milkPricePerLiter: 52 },
+        { name: 'Hassan Hilltop Dairy', location: 'B.H. Road', district: 'Hassan', state: 'Karnataka', pincode: '573201', totalArea: 18.2, milkPricePerLiter: 50 },
+        { name: 'Nandi View Livestock', location: 'Devanahalli Highway', district: 'Bengaluru Rural', state: 'Karnataka', pincode: '562110', totalArea: 12.0, milkPricePerLiter: 55 },
+        { name: 'Chamarajanagar Organic Farm', location: 'Gundlupet Main Road', district: 'Chamarajanagar', state: 'Karnataka', pincode: '571313', totalArea: 30.0, milkPricePerLiter: 56 }
     ];
 
     const createdFarms = [];
@@ -81,196 +107,222 @@ async function main() {
             createdFarms.push(created);
         }
     }
-    console.log(`Created ${createdFarms.length} Farms.`);
+    console.log(`Demo Farms Ready: ${createdFarms.length}`);
 
     const datasetDir = path_1.default.join(__dirname, '../../dataset');
-
-    // Helper function to read CSV
     function readCsv(filename) {
         const filePath = path_1.default.join(datasetDir, filename);
         if (!fs_1.default.existsSync(filePath)) {
-            console.warn(`File missing: ${filePath}`);
             return [];
         }
         const content = fs_1.default.readFileSync(filePath, 'utf-8');
         return (0, sync_1.parse)(content, { columns: true, skip_empty_lines: true, trim: true });
     }
 
-    // 3. Import Animals
-    const animalsRows = readCsv('animals.csv');
-    console.log(`Importing ${animalsRows.length} animals...`);
-    const animalIdMap = new Map(); // csvId -> DB id
-    for (const row of animalsRows) {
-        const csvId = parseInt(row.id, 10);
-        const csvFarmIdx = parseInt(row.farmId, 10) - 1;
-        const targetFarm = createdFarms[csvFarmIdx] || createdFarms[0];
-        const animal = await prisma.animal.create({
-            data: {
-                farmId: targetFarm.id,
-                tagNumber: row.tagNumber,
-                name: row.name,
-                species: row.species,
-                breed: row.breed,
-                gender: row.gender,
-                dateOfBirth: new Date(row.dateOfBirth),
-                weight: parseFloat(row.weight),
-                color: row.color,
-                purchaseDate: new Date(row.purchaseDate),
-                purchasePrice: parseFloat(row.purchasePrice),
-                status: row.status,
-            }
-        });
-        animalIdMap.set(csvId, animal.id);
-    }
-    console.log(`Imported ${animalIdMap.size} Animals.`);
+    // 3. Idempotent CSV Import (only runs when demo farms have 0 animals)
+    const existingFarmAnimalsCount = await prisma.animal.count({
+        where: { farmId: { in: createdFarms.map((f) => f.id) } }
+    });
 
-    // 4. Import Vaccinations
-    const vaccinationRows = readCsv('vaccinations.csv');
-    console.log(`Importing ${vaccinationRows.length} vaccinations...`);
-    for (const row of vaccinationRows) {
-        const csvAnimalId = parseInt(row.animalId, 10);
-        const dbAnimalId = animalIdMap.get(csvAnimalId);
-        if (!dbAnimalId)
-            continue;
-        await prisma.vaccination.create({
-            data: {
-                animalId: dbAnimalId,
-                vaccineName: row.vaccineName,
-                vaccinationDate: new Date(row.vaccinationDate),
-                nextDueDate: new Date(row.nextDueDate),
-                veterinarian: row.veterinarian,
-                notes: row.notes || null,
+    if (existingFarmAnimalsCount === 0) {
+        const animalsRows = readCsv('animals.csv');
+        console.log(`Importing ${animalsRows.length} animals...`);
+        const animalIdMap = new Map();
+        for (const row of animalsRows) {
+            const csvId = parseInt(row.id, 10);
+            const csvFarmIdx = parseInt(row.farmId, 10) - 1;
+            const targetFarm = createdFarms[csvFarmIdx] || createdFarms[0];
+            const existingTag = await prisma.animal.findUnique({
+                where: { farmId_tagNumber: { farmId: targetFarm.id, tagNumber: row.tagNumber } }
+            });
+            if (existingTag) {
+                animalIdMap.set(csvId, existingTag.id);
+                continue;
             }
-        });
+            const animal = await prisma.animal.create({
+                data: {
+                    farmId: targetFarm.id,
+                    tagNumber: row.tagNumber,
+                    name: row.name,
+                    species: row.species,
+                    breed: row.breed,
+                    gender: row.gender,
+                    dateOfBirth: new Date(row.dateOfBirth),
+                    weight: parseFloat(row.weight),
+                    color: row.color,
+                    purchaseDate: new Date(row.purchaseDate),
+                    purchasePrice: parseFloat(row.purchasePrice),
+                    status: row.status,
+                }
+            });
+            animalIdMap.set(csvId, animal.id);
+        }
+
+        for (const row of readCsv('vaccinations.csv')) {
+            const dbAnimalId = animalIdMap.get(parseInt(row.animalId, 10));
+            if (!dbAnimalId) continue;
+            await prisma.vaccination.create({
+                data: {
+                    animalId: dbAnimalId,
+                    vaccineName: row.vaccineName,
+                    vaccinationDate: new Date(row.vaccinationDate),
+                    nextDueDate: new Date(row.nextDueDate),
+                    veterinarian: row.veterinarian,
+                    notes: row.notes || null,
+                }
+            });
+        }
+
+        for (const row of readCsv('health_records.csv')) {
+            const dbAnimalId = animalIdMap.get(parseInt(row.animalId, 10));
+            if (!dbAnimalId) continue;
+            await prisma.healthRecord.create({
+                data: {
+                    animalId: dbAnimalId,
+                    recordDate: new Date(row.recordDate),
+                    condition: row.condition,
+                    symptoms: row.symptoms,
+                    diagnosis: row.diagnosis,
+                    treatment: row.treatment,
+                    medicine: row.medicine,
+                    veterinarian: row.veterinarian,
+                    notes: row.notes || null,
+                }
+            });
+        }
+
+        for (const row of readCsv('feed_records.csv')) {
+            const dbAnimalId = animalIdMap.get(parseInt(row.animalId, 10));
+            if (!dbAnimalId) continue;
+            await prisma.feedRecord.create({
+                data: {
+                    animalId: dbAnimalId,
+                    feedDate: new Date(row.feedDate),
+                    feedType: row.feedType,
+                    quantityKg: parseFloat(row.quantityKg),
+                    cost: parseFloat(row.cost),
+                    notes: row.notes || null,
+                }
+            });
+        }
+
+        for (const row of readCsv('milk_production.csv')) {
+            const dbAnimalId = animalIdMap.get(parseInt(row.animalId, 10));
+            if (!dbAnimalId) continue;
+            const morningLiters = parseFloat(row.morningLiters);
+            const eveningLiters = parseFloat(row.eveningLiters);
+            await prisma.milkProduction.create({
+                data: {
+                    animalId: dbAnimalId,
+                    productionDate: new Date(row.productionDate),
+                    morningLiters,
+                    eveningLiters,
+                    totalLiters: morningLiters + eveningLiters,
+                    quality: row.quality || 'GOOD',
+                    notes: row.notes || null,
+                }
+            });
+        }
+
+        for (const row of readCsv('breeding_records.csv')) {
+            const dbAnimalId = animalIdMap.get(parseInt(row.animalId, 10));
+            if (!dbAnimalId) continue;
+            await prisma.breedingRecord.create({
+                data: {
+                    animalId: dbAnimalId,
+                    breedingDate: new Date(row.breedingDate),
+                    method: row.method,
+                    bullBreed: row.bullBreed,
+                    pregnancyStatus: row.pregnancyStatus,
+                    expectedDeliveryDate: row.expectedDeliveryDate ? new Date(row.expectedDeliveryDate) : null,
+                    actualDeliveryDate: row.actualDeliveryDate ? new Date(row.actualDeliveryDate) : null,
+                    offspringCount: row.offspringCount ? parseInt(row.offspringCount, 10) : 0,
+                    notes: row.notes || null,
+                }
+            });
+        }
+
+        for (const row of readCsv('expenses.csv')) {
+            const csvFarmIdx = parseInt(row.farmId, 10) - 1;
+            const targetFarm = createdFarms[csvFarmIdx] || createdFarms[0];
+            await prisma.expense.create({
+                data: {
+                    farmId: targetFarm.id,
+                    expenseDate: new Date(row.expenseDate),
+                    category: row.category,
+                    description: row.description,
+                    amount: parseFloat(row.amount),
+                }
+            });
+        }
+
+        for (const row of readCsv('animal_sales.csv')) {
+            const dbAnimalId = animalIdMap.get(parseInt(row.animalId, 10));
+            if (!dbAnimalId) continue;
+            await prisma.animalSale.create({
+                data: {
+                    animalId: dbAnimalId,
+                    saleDate: new Date(row.saleDate),
+                    buyerName: row.buyerName,
+                    salePrice: parseFloat(row.salePrice),
+                    reason: row.reason || null,
+                    notes: row.notes || null,
+                }
+            });
+        }
     }
 
-    // 5. Import Health Records
-    const healthRows = readCsv('health_records.csv');
-    console.log(`Importing ${healthRows.length} health records...`);
-    for (const row of healthRows) {
-        const csvAnimalId = parseInt(row.animalId, 10);
-        const dbAnimalId = animalIdMap.get(csvAnimalId);
-        if (!dbAnimalId)
-            continue;
-        await prisma.healthRecord.create({
-            data: {
-                animalId: dbAnimalId,
-                recordDate: new Date(row.recordDate),
-                condition: row.condition,
-                symptoms: row.symptoms,
-                diagnosis: row.diagnosis,
-                treatment: row.treatment,
-                medicine: row.medicine,
-                veterinarian: row.veterinarian,
-                notes: row.notes || null,
-            }
-        });
-    }
+    // 4. Ensure recent 10-day milk/feed/expense logs exist for live analytics & Copilot
+    const tenDaysAgo = new Date(Date.now() - 10 * 24 * 60 * 60 * 1000);
+    const recentMilkCount = await prisma.milkProduction.count({
+        where: { animal: { farmId: createdFarms[0].id }, productionDate: { gte: tenDaysAgo } },
+    });
 
-    // 6. Import Feed Records
-    const feedRows = readCsv('feed_records.csv');
-    console.log(`Importing ${feedRows.length} feed records...`);
-    for (const row of feedRows) {
-        const csvAnimalId = parseInt(row.animalId, 10);
-        const dbAnimalId = animalIdMap.get(csvAnimalId);
-        if (!dbAnimalId)
-            continue;
-        await prisma.feedRecord.create({
-            data: {
-                animalId: dbAnimalId,
-                feedDate: new Date(row.feedDate),
-                feedType: row.feedType,
-                quantityKg: parseFloat(row.quantityKg),
-                cost: parseFloat(row.cost),
-                notes: row.notes || null,
-            }
+    if (recentMilkCount < 2) {
+        const farmAnimals = await prisma.animal.findMany({
+            where: { farmId: { in: [createdFarms[0].id, createdFarms[1].id] }, status: 'ACTIVE', gender: 'FEMALE' },
+            take: 4,
         });
-    }
-
-    // 7. Import Milk Records
-    const milkRows = readCsv('milk_production.csv');
-    console.log(`Importing ${milkRows.length} milk production records...`);
-    for (const row of milkRows) {
-        const csvAnimalId = parseInt(row.animalId, 10);
-        const dbAnimalId = animalIdMap.get(csvAnimalId);
-        if (!dbAnimalId)
-            continue;
-        const morningLiters = parseFloat(row.morningLiters);
-        const eveningLiters = parseFloat(row.eveningLiters);
-        await prisma.milkProduction.create({
-            data: {
-                animalId: dbAnimalId,
-                productionDate: new Date(row.productionDate),
-                morningLiters,
-                eveningLiters,
-                totalLiters: morningLiters + eveningLiters,
-                quality: row.quality || 'GOOD',
-                notes: row.notes || null,
+        for (const animal of farmAnimals) {
+            for (let d = 5; d >= 0; d--) {
+                const dt = new Date(Date.now() - d * 24 * 60 * 60 * 1000);
+                const morning = Number((9.5 + (animal.id % 3) * 1.1).toFixed(2));
+                const evening = Number((8.2 + (animal.id % 2) * 0.9).toFixed(2));
+                await prisma.milkProduction.create({
+                    data: {
+                        animalId: animal.id,
+                        productionDate: dt,
+                        morningLiters: morning,
+                        eveningLiters: evening,
+                        totalLiters: Number((morning + evening).toFixed(2)),
+                        quality: 'GOOD',
+                        notes: 'Recent seeded milking session',
+                    }
+                });
+                await prisma.feedRecord.create({
+                    data: {
+                        animalId: animal.id,
+                        feedDate: dt,
+                        feedType: d % 2 === 0 ? 'GREEN_FODDER' : 'CONCENTRATE',
+                        quantityKg: 14.5,
+                        cost: d % 2 === 0 ? 180 : 240,
+                        notes: 'Recent seeded ration entry',
+                    }
+                });
             }
-        });
-    }
-
-    // 8. Import Breeding Records
-    const breedingRows = readCsv('breeding_records.csv');
-    console.log(`Importing ${breedingRows.length} breeding records...`);
-    for (const row of breedingRows) {
-        const csvAnimalId = parseInt(row.animalId, 10);
-        const dbAnimalId = animalIdMap.get(csvAnimalId);
-        if (!dbAnimalId)
-            continue;
-        await prisma.breedingRecord.create({
-            data: {
-                animalId: dbAnimalId,
-                breedingDate: new Date(row.breedingDate),
-                method: row.method,
-                bullBreed: row.bullBreed,
-                pregnancyStatus: row.pregnancyStatus,
-                expectedDeliveryDate: row.expectedDeliveryDate ? new Date(row.expectedDeliveryDate) : null,
-                actualDeliveryDate: row.actualDeliveryDate ? new Date(row.actualDeliveryDate) : null,
-                offspringCount: row.offspringCount ? parseInt(row.offspringCount, 10) : 0,
-                notes: row.notes || null,
-            }
-        });
-    }
-
-    // 9. Import Expenses
-    const expenseRows = readCsv('expenses.csv');
-    console.log(`Importing ${expenseRows.length} expenses...`);
-    for (const row of expenseRows) {
-        const csvFarmIdx = parseInt(row.farmId, 10) - 1;
-        const targetFarm = createdFarms[csvFarmIdx] || createdFarms[0];
+        }
         await prisma.expense.create({
             data: {
-                farmId: targetFarm.id,
-                expenseDate: new Date(row.expenseDate),
-                category: row.category,
-                description: row.description,
-                amount: parseFloat(row.amount),
+                farmId: createdFarms[0].id,
+                expenseDate: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000),
+                category: 'FEED',
+                description: 'Mineral mixture & maize silage stock replenishment',
+                amount: 6500,
             }
         });
     }
 
-    // 10. Import Animal Sales
-    const salesRows = readCsv('animal_sales.csv');
-    console.log(`Importing ${salesRows.length} sales records...`);
-    for (const row of salesRows) {
-        const csvAnimalId = parseInt(row.animalId, 10);
-        const dbAnimalId = animalIdMap.get(csvAnimalId);
-        if (!dbAnimalId)
-            continue;
-        await prisma.animalSale.create({
-            data: {
-                animalId: dbAnimalId,
-                saleDate: new Date(row.saleDate),
-                buyerName: row.buyerName,
-                salePrice: parseFloat(row.salePrice),
-                reason: row.reason || null,
-                notes: row.notes || null,
-            }
-        });
-    }
-
-    // 11. Seed Farm Assignments for demoManager (Farm 1 & Farm 2)
+    // 5. Upsert Farm Assignments for demoManager (Farm 1 & Farm 2)
     for (const targetFarm of createdFarms.slice(0, 2)) {
         await prisma.farmAssignment.upsert({
             where: { userId_farmId: { userId: demoManager.id, farmId: targetFarm.id } },
@@ -285,7 +337,7 @@ async function main() {
         });
     }
 
-    // 12. Seed Workforce Members (Farm staff records, not login accounts)
+    // 6. Upsert Workforce Members
     const sampleWorkforce = [
         { staffCode: 'STF-101', name: 'Basavaraj K.', phone: '+91 98801 11201', position: 'MILKING', responsibilities: 'Morning and evening milking parlor operations & udder hygiene', status: 'ACTIVE' },
         { staffCode: 'STF-102', name: 'Lakshmi Devi', phone: '+91 98801 11202', position: 'ANIMAL_CARE', responsibilities: 'Calf rearing, calving assistance, and daily health observation', status: 'ACTIVE' },
@@ -316,7 +368,62 @@ async function main() {
         }
     }
 
-    console.log('--- SQLite Database Seeding Completed Successfully! ---');
+    // 7. Seed Sample Monitoring Photos if missing
+    const monitoringCount = await prisma.farmMonitoringPhoto.count({
+        where: { farmId: { in: createdFarms.map((f) => f.id) } },
+    });
+    if (monitoringCount === 0) {
+        const samplePhotos = [
+            {
+                farmId: createdFarms[0].id,
+                category: 'HYGIENE',
+                title: 'Milking Parlor Morning Sanitization',
+                notes: 'Morning milking parlor sanitization & floor wash verified',
+                locationLabel: 'Milking Parlor Bay 1, Mysuru',
+                latitude: 12.2958,
+                longitude: 76.6394,
+                accent: '#15803D',
+            },
+            {
+                farmId: createdFarms[0].id,
+                category: 'FEED_STORAGE',
+                title: 'Dry Fodder & Concentrate Shed Inspection',
+                notes: 'Dry fodder shed moisture check & concentrate sacks stacked on pallets',
+                locationLabel: 'Feed Silo & Store Room',
+                latitude: 12.2962,
+                longitude: 76.6401,
+                accent: '#0369A1',
+            },
+            {
+                farmId: createdFarms[1].id,
+                category: 'WATER_FACILITY',
+                title: 'Cattle Drinking Trough Check',
+                notes: 'Clean automatic drinking trough inspection completed',
+                locationLabel: 'North Cattle Shed, Mandya',
+                latitude: 12.5218,
+                longitude: 76.8951,
+                accent: '#B45309',
+            },
+        ];
+        for (const p of samplePhotos) {
+            await prisma.farmMonitoringPhoto.create({
+                data: {
+                    farmId: p.farmId,
+                    uploadedById: demoFarmer.id,
+                    category: p.category,
+                    title: p.title,
+                    notes: p.notes,
+                    imageUrl: buildMonitoringSvgDataUrl(p.category.replace('_', ' '), p.title, p.accent),
+                    locationLabel: p.locationLabel,
+                    latitude: p.latitude,
+                    longitude: p.longitude,
+                    capturedAt: new Date(),
+                },
+            });
+        }
+    }
+
+    console.log('--- Idempotent Seeding Completed Successfully! ---');
 }
 
 main()

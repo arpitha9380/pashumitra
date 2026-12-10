@@ -25,7 +25,16 @@ export const buildDiagnosticReport = (
         },
       ],
       followUpChecks: ['Verify your farm assignments on the Farms page.'],
-      evidenceSummaryText: 'No farm records available.',
+      evidenceSummaryText: [
+        '### No Farm Records Available Yet',
+        '',
+        'No authorized farms or operational records were found for your account yet.',
+        '',
+        '**Next Steps to Unlock Data-Grounded Diagnostics:**',
+        '1. Open the **Farms** page and register a farm (or ask your Farm Owner / Super Admin to assign you to a farm).',
+        '2. Add your livestock on the **Animals** page and log daily **Milk Production**, **Feed**, **Health**, and **Vaccinations**.',
+        '3. Return here and ask any question (e.g., *"Why has milk production dropped while feed expenses increased?"*) — I will analyze your real farm records before answering.',
+      ].join('\n'),
     };
   }
 
